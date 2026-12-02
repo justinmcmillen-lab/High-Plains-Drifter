@@ -30,6 +30,8 @@
   #cmpStrip b.s{font-size:13px;top:11px;color:#f6e7c8}
   #compass u{position:absolute;bottom:1px;width:20px;margin-left:-10px;text-align:center;text-decoration:none;font-size:12px;line-height:1;color:#fff;display:none}
   #cmpDeg{left:50%;top:54px;width:80px;margin-left:-40px;text-align:center;font-size:13px;opacity:.85}
+  #mgHud{position:fixed;top:64px;left:50%;transform:translateX(-50%);display:none;background:rgba(30,16,6,.82);border:2px solid #c89a4b;border-radius:8px;padding:8px 22px;color:#f6e7c8;z-index:6;font:17px Georgia,serif;text-align:center;pointer-events:none;line-height:1.35}
+  #mgHud b{color:#ffd76a;font-size:19px}
   #insp{position:fixed;left:18px;bottom:86px;width:min(430px,44vw);display:none;background:rgba(30,16,6,.8);border:2px solid #c89a4b;border-radius:8px;padding:12px 16px;color:#f6e7c8;z-index:6;font-size:15px;line-height:1.38;pointer-events:none}
   #insp b{font-family:'Rye',Georgia,serif;font-weight:400;font-size:23px;color:#ffd76a;display:block}
   #insp i{display:block;opacity:.85;margin:2px 0 6px;font-style:normal;color:#e8c890}
@@ -118,6 +120,7 @@
 <div id="compass" class="hud"><div id="cmpStrip"></div><u id="cmpTown" title="town">★</u><u id="cmpCamp" title="camp">▲</u><u id="cmpGer" title="Gering" style="color:#9fd0ff">◆</u></div><div id="cmpDeg" class="hud"></div>
 <div id="cross" class="hud"></div>
 <div id="insp"></div>
+<div id="mgHud"></div>
 <div id="bbar"></div><div id="chatLog"></div><input id="chatIn" maxlength="140" placeholder="Say something (Enter to send, Esc to cancel)" autocomplete="off">
 <button id="camBtn">Camera: chase (T)</button>
 <div id="hint" class="hud"></div>
@@ -248,6 +251,7 @@ function resolve(p,r,y){
         if(m===l)p.x=c.x0-r; else if(m===rr)p.x=c.x1+r; else if(m===t)p.z=c.z0-r; else p.z=c.z1+r; }
     }
   }
+  forestPush(p,r);
   if(blockN&&p!==P)blockPush(p,r,groundH(p.x,p.z)+(y>0?y:0));
 }
 var signs=[];
@@ -1290,6 +1294,7 @@ function fireRays(d,mz,mul){ netShot(); lastShotT=T; lastShotX=P.x; lastShotZ=P.
 }
 function shoot(){
   if(!started||mode!=='play')return;
+  if(mg.game==='cans'&&mg.st==='run')mg.shots++;
   if(inspT>0)endInspect();
   if(buildOn)return;
   if(zmode){ bite(); return; }
@@ -2311,6 +2316,7 @@ function interact(){
   if(mode==='camp'){ closeCamp(); return; }
   if(mode!=='play')return;
   if(cur){ cur.go(); return; }
+  if(mount&&mount.bison){ if(mg.game==='rodeo')return; bisonOff(false); return; }
   if(mount){ var h=mount; mount=null; h.g.position.set(P.x,groundH(P.x,P.z),P.z); P.x+=Math.cos(P.yaw)*1.3; P.z+=-Math.sin(P.yaw)*1.3; resolve(P,0.5); return; }
   if(curHorse){ mount=curHorse; P.x=mount.g.position.x; P.z=mount.g.position.z; sfx.neigh(); if(!riddenOnce){ riddenOnce=true; toast('Saddled up. Hold Shift to gallop, E to climb down.',3.5); } }
 }
@@ -2937,7 +2943,9 @@ function netMsg(m){
   else if(m.t==='shot'){ var q=NET.others[m.id]; if(q){ var d=Math.hypot(q.x-P.x,q.z-P.z), v=clamp(1.1-d/140,0,1); if(v>0.02)sfx.gun(v*0.9,rnd(0.9,1.1)); q.flash=0.08; } }
   else if(m.t==='blk'){ var c=m.k; if(m.a)addBlock(c[0],c[1],c[2],m.b); else delBlock(bkey(c[0],c[1],c[2])); }
   else if(m.t==='chat'){ chatLine(m.name,m.msg); }
-  else if(m.t==='time')netTime(m.time); }
+  else if(m.t==='time')netTime(m.time);
+  else if(m.t==='scores'){ netScores=m.scores; drawBoard(); if(m.news)chatLine('Rodeo',m.news); }
+  if(m.t==='welcome'&&m.scores){ netScores=m.scores; drawBoard(); } }
 function netTime(tm){ if(Math.abs(((tm.d-dayTime)+1.5)%1-0.5)>0.003)dayTime=tm.d; dayCount=tm.c; moonP=tm.m; }
 function netPeer(id,name,hat){ if(NET.others[id]||id===NET.id)return; var col=NET_COLS[id%NET_COLS.length];
   var g=hero(col,0x3a3028,0x2a1a10,0xdca878,0x4a3f36), hs=hatSets.pop(); hs.forEach(function(h,k){ h.visible=k===(hat||0); });
@@ -3133,6 +3141,163 @@ function updateSouthSpooks(dt){
     if(cd<2.5&&!S.told.through){ S.told.through=1; toast('It goes straight through you. For a second it is very, very cold.',4); hp=Math.max(1,hp-5); }
     if(C.z>GER.z+60){ S.cT=-1; C.g.visible=false; } }
 }
+/* ---------- riding a bison ---------- */
+var bisonRide=null, bisonProxy={x:0,z:0,r:3,c:null,label:function(){ return bisonProxy.c&&!mount&&!zmode?'Climb on the bison (it won’t thank you)':null; },go:function(){ if(bisonProxy.c)bisonOn(bisonProxy.c,false); }};
+things.push(bisonProxy);
+function makeBisonMount(){
+  var h=horse(0x4a3020,0,0,0,true), dm=mat(0x4a3020), dk=mat(0x2e1e14), hornM=mat(0xe8dcc0);
+  h.g.traverse(function(o){ if(o.isMesh)o.material=dm; });
+  h.neck.visible=false;
+  box(1.1,0.75,1.05,dk,0,0.62,0.55,h.body); box(1.05,1.15,0.95,dk,0,-0.08,0.9,h.body);                  // the hump and the shaggy front
+  var hd=new THREE.Group(); hd.position.set(0,-0.2,1.45); h.body.add(hd);
+  box(0.72,0.72,0.62,dk,0,0,0.12,hd); box(0.5,0.42,0.3,dm,0,-0.16,0.5,hd); box(0.36,0.4,0.24,dk,0,-0.46,0.28,hd);   // head, muzzle, beard
+  [-1,1].forEach(function(s){ var hn=box(0.32,0.09,0.09,hornM,s*0.46,0.24,0.18,hd); hn.rotation.z=s*0.5; var tip=box(0.08,0.2,0.08,hornM,s*0.6,0.38,0.18,hd); });
+  box(0.05,0.05,0.03,0x080808,-0.2,0.06,0.43,hd); box(0.05,0.05,0.03,0x080808,0.2,0.06,0.43,hd);
+  h.g.scale.set(1.08,0.92,1.05); h.bison=true; return h; }
+function bisonOn(c,rodeo){ if(mount||zmode||mode!=='play')return;
+  var h=makeBisonMount(); h.g.position.set(c.x,groundH(c.x,c.z),c.z); h.src=c; h.rodeo=rodeo;
+  if(c.g){ c.alive=false; c.fall=0; c.respawn=1e9; c.g.visible=false; }
+  mount=h; bisonRide=h; P.x=c.x; P.z=c.z; P.vx=P.vz=0; setAim(false); setHolst(true); endInspect();
+  noise(0.4,0.25,160,'lowpass'); tone(70,0.6,'sawtooth',0.12,0,50);
+  if(!rodeo)toast('You’re on a bison. It is not a horse, and it would like you to know that. Shift runs it, E gets you off while you still can.',5); }
+function bisonOff(thrown){ var h=bisonRide; if(!h)return; bisonRide=null; if(mount===h)mount=null; scene.remove(h.g);
+  var c=h.src; if(c&&c.g){ c.x=P.x+rnd(-2,2); c.z=P.z+rnd(-2,2); c.g.position.set(c.x,groundH(c.x,c.z),c.z); c.g.visible=true; c.alive=true; c.respawn=0; c.scare=6; }
+  if(thrown){ var a=rnd(0,PI*2); P.x+=Math.cos(a)*2.4; P.z+=Math.sin(a)*2.4; P.vy=4; noise(0.2,0.35,200,'lowpass'); tone(60,0.2,'sine',0.25); hp=Math.max(1,hp-5); }
+  else { P.x+=Math.cos(P.yaw)*1.5; P.z+=-Math.sin(P.yaw)*1.5; }
+  resolve(P,0.5); }
+
+/* ---------- the forest: the Wildcat Hills, ponderosa pine and cedar south-west of Gering ---------- */
+var forest={trees:[],grid:{},deer:[]};
+(function(){
+  var n=0, tries=0, pines=[], cedars=[];
+  function inForest(x,z){ var cx=(x+360)/210, cz=(z-1090)/240; return cx*cx+cz*cz<1; }
+  while(n<620&&tries<6000){ tries++; var x=rnd(-570,-150), z=rnd(850,1330); if(!inForest(x,z))continue;
+    var e=1-Math.hypot((x+360)/210,(z-1090)/240); if(R()>0.25+e*1.6)continue;
+    if(waterDepth(x,z)>0||riverDist(x,z)<30)continue;
+    var cedar=R()<0.28, s=cedar?rnd(0.7,1.1):rnd(0.8,1.35), y=groundH(x,z);
+    (cedar?cedars:pines).push([x,y,z,s,rnd(0,6)]); n++;
+    var k=Math.floor(x/10)+','+Math.floor(z/10); (forest.grid[k]=forest.grid[k]||[]).push([x,z,cedar?0.28*s:0.4*s]); }
+  function inst(geo,m,list,yOff,sy){ var im=new THREE.InstancedMesh(geo,m,list.length), mx=new THREE.Matrix4(), q=new THREE.Quaternion(), sv=new THREE.Vector3(), pv=new THREE.Vector3(), ay=new THREE.Vector3(0,1,0);
+    list.forEach(function(t,i){ q.setFromAxisAngle(ay,t[4]); sv.set(t[3],t[3]*(sy||1),t[3]); pv.set(t[0],t[1]+yOff*t[3],t[2]); mx.compose(pv,q,sv); im.setMatrixAt(i,mx); });
+    im.frustumCulled=false; scene.add(im); return im; }
+  var bark=mat(0x6a4a32), bark2=mat(0x5a4436), needles=new THREE.MeshLambertMaterial({color:0x2f5a34,flatShading:true}), needles2=new THREE.MeshLambertMaterial({color:0x3a6a3c,flatShading:true}), cedarM=new THREE.MeshLambertMaterial({color:0x34563a,flatShading:true});
+  var trunks=inst(new THREE.CylinderGeometry(0.28,0.42,12,7),bark,pines,6); blockers.push(trunks);
+  inst(new THREE.ConeGeometry(2.6,7,7),needles,pines,8.5); inst(new THREE.ConeGeometry(1.9,5,7),needles2,pines,12.2); inst(new THREE.ConeGeometry(1.2,3,7),needles,pines,15);
+  var ct=inst(new THREE.CylinderGeometry(0.18,0.28,2.4,6),bark2,cedars,1.2); blockers.push(ct);
+  inst(new THREE.ConeGeometry(1.7,4.2,7),cedarM,cedars,3.4); inst(new THREE.IcosahedronGeometry(1.4,0),cedarM,cedars,2.2,1.2);
+  // rocks, fallen logs, a needle-carpeted floor
+  for(var r=0;r<26;r++){ var rx=rnd(-540,-180), rz=rnd(880,1300); if(!inForest(rx,rz)||waterDepth(rx,rz)>0)continue; var rk=new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(1.2,3.2),0),new THREE.MeshLambertMaterial({color:0x8a8070,flatShading:true})); rk.position.set(rx,groundH(rx,rz)+0.4,rz); rk.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3)); rk.scale.y=0.7; scene.add(rk); col(rx-1.6,rx+1.6,rz-1.6,rz+1.6,1.8); }
+  for(var f=0;f<30;f++){ var lx=rnd(-540,-180), lz=rnd(880,1300); if(!inForest(lx,lz)||waterDepth(lx,lz)>0)continue; var lg=cyl(0.3,0.35,rnd(5,9),bark,lx,groundH(lx,lz)+0.3,lz,null,7); lg.rotation.z=PI/2; lg.rotation.y=rnd(0,PI); }
+  var fl=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.MeshLambertMaterial({color:0x6a5a3a,transparent:true,opacity:0.35,depthWrite:false})); fl.rotation.x=-PI/2; fl.scale.set(200,235,1); fl.position.set(-360,groundH(-360,1090)+0.05,1090); fl.visible=false;
+  for(var d=0;d<5;d++){ var c=critter('deer',rnd(-460,-260),rnd(980,1200)); c.range=60; }
+  signpost('WILDCAT HILLS · PONDEROSA PINE',-150,860,PI/2+0.4,9);
+})();
+function forestPush(p,r){ if(!forest||p.z<830||p.x>-130)return; var cx=Math.floor(p.x/10), cz=Math.floor(p.z/10);
+  for(var i=cx-1;i<=cx+1;i++)for(var k=cz-1;k<=cz+1;k++){ var L=forest.grid[i+','+k]; if(!L)continue;
+    for(var n=0;n<L.length;n++){ var t=L[n], dx=p.x-t[0], dz=p.z-t[1], rr=r+t[2], d2=dx*dx+dz*dz; if(d2<rr*rr&&d2>1e-6){ var d=Math.sqrt(d2); p.x=t[0]+dx/d*rr; p.z=t[1]+dz/d*rr; } } } }
+var forestT=0;
+function updateForest(dt){ var inF=P.x<-140&&P.z>840&&P.x>-590&&P.z<1350; if(!inF)return; forestT-=dt;
+  if(forestT<=0){ forestT=rnd(4,10); if(!isNight){ var r=R(); if(r<0.4){ for(var k=0;k<rnd(6,12);k++)noise(0.02,0.05,1800,'bandpass',k*0.07); } else if(r<0.75){ tone(rnd(2200,3000),0.12,'sine',0.02,0,rnd(2600,3400)); tone(rnd(2400,3200),0.1,'sine',0.018,0.18); } else noise(1.6,0.03,500,'lowpass'); } else { hoot(60); } } }
+
+/* ---------- the rodeo grounds east of the ranch: bison riding, barrel racing and a tin-can shootout ---------- */
+var ARENA={x0:118,x1:182,z0:-138,z1:-84}, mg={game:null,st:'',t:0,count:0,res:null}, BEST={barrels:null,cans:null,rodeo:null}, BOARD=null, netScores=null;
+try{ var bb=JSON.parse(localStorage.getItem('dg_best')||'{}'); for(var kk in bb)BEST[kk]=bb[kk]; }catch(e){}
+var MG_INFO={barrels:{n:'Barrel race',u:'s',low:true},cans:{n:'Tin-can shootout',u:'s',low:true},rodeo:{n:'Bison rodeo',u:'s',low:false}};
+var barrels=[{x:138,z:-106},{x:162,z:-106},{x:150,z:-127}], cans=[], rodeoBuck={next:0,want:0,win:0,bal:1,shake:0};
+(function(){
+  var A=ARENA, y=0.02;
+  flat(A.x0,A.x1,A.z0,A.z1,0xc9a070,0.03);
+  fence(A.x0,A.z0,A.x1,A.z0); fence(A.x1,A.z0,A.x1,A.z1); fence(A.x0,A.z1,A.x1,A.z1); fence(A.x0,A.z0,A.x0,-118); fence(A.x0,-104,A.x0,A.z1);   // gate on the town side
+  // grandstand on the north side
+  for(var r=0;r<4;r++){ box(30,0.3,1.2,0x7a5a3a,150,0.5+r*0.6,A.z0-2.5-r*1.1,null,true); box(30,0.5+r*0.6,0.2,0x5a3a20,150,(0.5+r*0.6)/2,A.z0-2-r*1.1); }
+  col(135,165,A.z0-7.5,A.z0-1.8,2.6);
+  box(0.3,6,0.3,0x5a3a1c,135,3,A.z0-7.8); box(0.3,6,0.3,0x5a3a1c,165,3,A.z0-7.8); box(31,0.3,4.6,0x8a2a22,150,6,A.z0-5.6);
+  var s=sign('RODEO GROUNDS',8,1.4); s.position.set(A.x0-0.4,4.2,-111); s.rotation.y=-PI/2; scene.add(s); box(0.3,4.6,0.3,0x5a3a1c,A.x0-0.4,2.3,-115.8); box(0.3,4.6,0.3,0x5a3a1c,A.x0-0.4,2.3,-106.2);
+  // barrels
+  barrels.forEach(function(b,i){ var g=new THREE.Group(); g.position.set(b.x,0,b.z); scene.add(g); cyl(0.42,0.38,0.95,i===2?0x2a5a8a:0x8a2a22,0,0.48,0,g,12); cyl(0.43,0.43,0.05,0x333333,0,0.2,0,g,12); cyl(0.43,0.43,0.05,0x333333,0,0.76,0,g,12); b.g=g; });
+  // fence posts and tin cans along the east rail
+  for(var c=0;c<10;c++){ var cz=-130+c*4, px=A.x1-1.2; box(0.22,1.2,0.22,0x6b4226,px,0.6,cz);
+    var can=cyl(0.09,0.09,0.2,0xb8c0c4,px,1.31,cz,null,10); var lab=cyl(0.092,0.092,0.1,[0xc83a2a,0x2a6ac8,0xd8b23a][c%3],px,1.31,cz,null,10);
+    var hb=new THREE.Mesh(new THREE.BoxGeometry(0.35,0.4,0.35),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false})); hb.position.set(px,1.31,cz); scene.add(hb); shootables.push(hb);
+    (function(o){ hb.userData.skip=function(){ return !o.up; }; hb.userData.hit=function(pt){ canHit(o,pt); }; cans.push(o); })({can:can,lab:lab,hb:hb,x:px,z:cz,up:true,vy:0,vx:0,fly:0}); }
+  // the chute with the rodeo bison, and a cow pony for the barrels
+  box(4,2,0.2,0x6b4226,A.x0+3,1,-96,null,true); box(4,2,0.2,0x6b4226,A.x0+3,1,-91,null,true); box(0.2,2,5,0x6b4226,A.x0+5,1,-93.5);
+  var hp2=horse(0xa06a3a,A.x0+6,-120,-PI/2); horses.push(hp2);
+  // the leaderboard
+  var cv=document.createElement('canvas'); cv.width=512; cv.height=320; var tx=new THREE.CanvasTexture(cv); BOARD={cv:cv,tx:tx};
+  var bm=new THREE.Mesh(new THREE.PlaneGeometry(5.2,3.25),new THREE.MeshBasicMaterial({map:tx})); bm.position.set(A.x0-0.5,2.9,-125); bm.rotation.y=-PI/2; scene.add(bm);
+  var bk=bm.clone(); bk.rotation.y=PI/2; bk.position.x=A.x0-0.62; scene.add(bk);
+  box(0.3,4.4,0.3,0x5a3a1c,A.x0-0.55,2.2,-127.8); box(0.3,4.4,0.3,0x5a3a1c,A.x0-0.55,2.2,-122.2);
+  drawBoard();
+  things.push({x:A.x0+5.5,z:-93.5,r:3.2,label:function(){ return mg.game?null:'Ride the rodeo bison — stay on 8 seconds'; },go:function(){ mgStart('rodeo'); }});
+  things.push({x:A.x0+3.2,z:-112,r:3.2,label:function(){ return mg.game?null:(mount&&!mount.bison?'Barrel race: run the cloverleaf, beat the clock':'Barrel race (bring a horse — there’s one tied by the rail)'); },go:function(){ mgStart('barrels'); }});
+  things.push({x:A.x1-14,z:-111,r:3.2,label:function(){ return mg.game?null:'Tin-can shootout: ten cans, against the clock'; },go:function(){ mgStart('cans'); }});
+  things.push({x:A.x0-1.4,z:-125,r:3,label:function(){ return 'Read the leaderboard'; },go:function(){ var t=['barrels','cans','rodeo'].map(function(g){ return MG_INFO[g].n+': '+(BEST[g]!=null?BEST[g].toFixed(1)+' s':'no time yet'); }).join(' · '); toast('Your best — '+t,6); }});
+})();
+function fmtScore(g,v){ return v.toFixed(1)+' s'; }
+function drawBoard(){ var x=BOARD.cv.getContext('2d'), w=512, h=320; x.fillStyle='#2a1708'; x.fillRect(0,0,w,h); x.strokeStyle='#c89a4b'; x.lineWidth=8; x.strokeRect(4,4,w-8,h-8);
+  x.fillStyle='#ffd76a'; x.font='bold 30px Georgia'; x.textAlign='center'; x.fillText(netScores?'TERRITORY RECORDS':'YOUR BEST',w/2,44);
+  ['barrels','cans','rodeo'].forEach(function(g,i){ var y=88+i*78; x.textAlign='left'; x.fillStyle='#f1e3c2'; x.font='bold 24px Georgia'; x.fillText(MG_INFO[g].n,24,y);
+    x.font='20px Georgia'; x.fillStyle='#e8c890';
+    if(netScores){ var L=(netScores[g]||[]).slice(0,3); x.fillText(L.length?L.map(function(e,k){ return (k+1)+'. '+e[0]+' '+fmtScore(g,e[1]); }).join('   '):'no times yet',24,y+30); }
+    else x.fillText(BEST[g]!=null?fmtScore(g,BEST[g]):'no time yet',24,y+30); });
+  BOARD.tx.needsUpdate=true; }
+function mgHud(txt){ var e=$('mgHud'); if(!e)return; if(!txt){ e.style.display='none'; return; } e.style.display='block'; e.innerHTML=txt; }
+function mgStart(g){ if(mg.game||mode!=='play'||zmode)return;
+  if(g==='barrels'&&!(mount&&!mount.bison)){ toast('The barrels are run on horseback. The cow pony tied by the west rail will do.',4); return; }
+  if(g==='rodeo'){ if(mount)return; var c={x:150,z:-112,g:null}; bisonOn(c,true); rodeoBuck.next=1.6; rodeoBuck.bal=1; rodeoBuck.want=0; rodeoBuck.win=0; }
+  if(g==='barrels'){ P.x=150; P.z=-88; P.head=P.yaw=0; P.vx=P.vz=0; barrels.forEach(function(b){ b.sweep=0; b.last=null; b.hitPen=false; b.g.rotation.set(0,0,0); }); mg.bi=0; mg.pen=0; }
+  if(g==='cans'){ cans.forEach(function(o){ o.up=true; o.fly=0; o.can.position.set(o.x,1.31,o.z); o.lab.position.set(o.x,1.31,o.z); o.can.rotation.set(0,0,0); o.lab.rotation.set(0,0,0); }); mg.left=10; if(holst)setHolst(false); }
+  mg.game=g; mg.st='count'; mg.t=0; mg.count=3; tone(660,0.15,'square',0.07);
+  mgHud('<b>'+MG_INFO[g].n+'</b><br>3…'); }
+function mgEnd(ok,val,msg){ var g=mg.game; mg.game=null; mg.st=''; setTimeout(function(){ mgHud(null); },4500);
+  if(!ok){ mgHud('<b>'+MG_INFO[g].n+'</b><br>'+msg); tone(220,0.4,'sawtooth',0.06,0,150); return; }
+  var info=MG_INFO[g], better=BEST[g]==null||(info.low?val<BEST[g]:val>BEST[g]);
+  if(better){ BEST[g]=val; try{ localStorage.setItem('dg_best',JSON.stringify(BEST)); }catch(e){} }
+  mgHud('<b>'+info.n+'</b><br>'+fmtScore(g,val)+(better?' — your best yet!':'')+(msg?'<br><small>'+msg+'</small>':''));
+  tone(523,0.15,'square',0.06); tone(659,0.15,'square',0.06,0.15); tone(784,0.3,'square',0.06,0.3); if(better)setMoney(3);
+  netSend({t:'score',g:g,v:Math.round(val*10)/10}); if(!NET.on)drawBoard(); }
+function canHit(o,pt){ if(!o.up||mg.game!=='cans'||mg.st!=='run'){ if(o.up&&!mg.game){ o.up=false; o.fly=1.5; o.vy=3; o.vx=rnd(1,2.5); tone(1800,0.06,'square',0.05); setTimeout(function(){ o.up=true; o.fly=0; o.can.position.set(o.x,1.31,o.z); o.lab.position.set(o.x,1.31,o.z); o.can.rotation.set(0,0,0); o.lab.rotation.set(0,0,0); },4000); } return; }
+  o.up=false; o.fly=1.5; o.vy=rnd(2.5,4); o.vx=rnd(1.5,3); tone(1900,0.07,'square',0.06); noise(0.05,0.12,3500,'highpass'); mg.left--;
+  if(mg.left<=0)mgEnd(true,mg.t,mg.shots>10?(mg.shots-10)+' miss'+(mg.shots>11?'es':''):'not a shot wasted'); }
+function updateMinigames(dt){
+  var i;
+  // bison proxy: the nearest wild bison you could climb on
+  bisonProxy.c=null; if(!mount&&!zmode){ var bd=3.2; critters.forEach(function(c){ if(c.kind==='bison'&&c.alive){ var d=Math.hypot(c.x-P.x,c.z-P.z); if(d<bd){ bd=d; bisonProxy.c=c; } } }); if(bisonProxy.c){ bisonProxy.x=bisonProxy.c.x; bisonProxy.z=bisonProxy.c.z; } }
+  if(bisonRide&&mount!==bisonRide){ var hh=bisonRide; bisonRide=null; scene.remove(hh.g); var c0=hh.src; if(c0&&c0.g){ c0.x=hh.g.position.x; c0.z=hh.g.position.z; c0.g.visible=true; c0.alive=true; c0.respawn=0; c0.scare=6; } }
+  if(bisonRide&&!bisonRide.rodeo&&R()<dt*0.05&&Math.hypot(P.vx,P.vz)>5){ rodeoBuck.shake=0.5; noise(0.3,0.2,160,'lowpass'); }   // a wild bison bucks now and then, just to remind you
+  if(rodeoBuck.shake>0){ rodeoBuck.shake-=dt; if(bisonRide)bisonRide.g.rotation.x=Math.sin(rodeoBuck.shake*18)*0.25*rodeoBuck.shake; }
+  else if(bisonRide)bisonRide.g.rotation.x=0;
+  // cans falling
+  cans.forEach(function(o){ if(o.fly>0){ o.fly-=dt; o.vy-=9.8*dt; var y=o.can.position.y+o.vy*dt; if(y<0.1){ y=0.1; o.vy*=-0.3; o.vx*=0.5; } o.can.position.set(o.can.position.x+o.vx*dt,y,o.can.position.z); o.lab.position.copy(o.can.position); o.can.rotation.z+=dt*9; o.lab.rotation.z=o.can.rotation.z; } });
+  if(!mg.game)return;
+  mg.t+=dt;
+  if(mg.st==='count'){ var n=3-Math.floor(mg.t); if(n!==mg.count&&n>0){ mg.count=n; tone(660,0.15,'square',0.07); mgHud('<b>'+MG_INFO[mg.game].n+'</b><br>'+n+'…'); }
+    if(mg.game==='rodeo'&&mg.t>0.4&&!bisonRide){ mgEnd(false,0,'Off before the gate opened.'); return; }
+    if(mg.t>=3){ mg.st='run'; mg.t=0; mg.shots=0; tone(990,0.3,'square',0.08); if(mg.game==='rodeo'){ noise(0.5,0.3,300); } }
+    else if(mg.game==='barrels'){ P.x=150; P.z=-88; P.vx=P.vz=0; }
+    return; }
+  if(mg.game==='barrels'){ if(!mount||mount.bison){ mgEnd(false,0,'You came off the horse.'); return; }
+    var b=barrels[mg.bi];
+    for(i=0;i<3;i++){ var bb=barrels[i]; if(!bb.hitPen&&Math.hypot(P.x-bb.x,P.z-bb.z)<1.1){ bb.hitPen=true; mg.pen+=5; bb.g.rotation.z=1.3; noise(0.2,0.25,300); toast('You knocked the barrel — five seconds added.',2); } }
+    if(b){ var d=Math.hypot(P.x-b.x,P.z-b.z), a=Math.atan2(P.z-b.z,P.x-b.x); if(d<11){ if(b.last!==null){ var da=a-b.last; while(da>PI)da-=2*PI; while(da<-PI)da+=2*PI; b.sweep+=da; } b.last=a; } else b.last=null;
+      if(Math.abs(b.sweep)>5.2){ mg.bi++; tone(880,0.1,'sine',0.06); } }
+    else if(P.z>-92&&P.x>140&&P.x<160){ mgEnd(true,mg.t+mg.pen,mg.pen?'including '+mg.pen+' s for knocked barrels':'clean run'); return; }
+    if(mg.t>90){ mgEnd(false,0,'Too slow — the judges went home.'); return; }
+    mgHud('<b>Barrel race</b><br>'+(mg.t+mg.pen).toFixed(1)+' s<br><small>'+(mg.bi<3?'round barrel '+(mg.bi+1)+' of 3':'back over the line!')+'</small>'); }
+  else if(mg.game==='cans'){ mgHud('<b>Tin-can shootout</b><br>'+mg.t.toFixed(1)+' s<br><small>'+mg.left+' cans left</small>'); if(mg.t>120)mgEnd(false,0,'Time’s up.'); }
+  else if(mg.game==='rodeo'){ var R2=rodeoBuck;
+    if(!bisonRide){ mgEnd(true,Math.min(8,mg.t),mg.t>=8?'':'thrown'); return; }
+    R2.next-=dt; if(R2.next<=0&&!R2.want){ R2.want=R()<0.5?-1:1; R2.win=0.6; R2.next=rnd(0.7,1.3); R2.shake=0.6; P.head+=R2.want*rnd(0.5,1.1); noise(0.3,0.25,180,'lowpass'); }
+    var inX=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+(pad.on?pad.lx:0);
+    if(R2.want){ R2.win-=dt; if(inX*R2.want>0.4){ R2.want=0; tone(700,0.06,'sine',0.05); R2.bal=Math.min(1,R2.bal+0.1); }
+      else if(R2.win<=0){ R2.want=0; R2.bal-=0.38; tone(200,0.15,'sawtooth',0.06); } }
+    if(R2.bal<=0){ bisonOff(true); mgEnd(true,mg.t,'thrown after '+mg.t.toFixed(1)+' s'); return; }
+    if(mg.t>=8){ bisonOff(false); mgEnd(true,8,'a qualified ride!'); return; }
+    var arrow=R2.want?(R2.want<0?'⬅ LEAN LEFT':'LEAN RIGHT ➡'):'hold on…';
+    mgHud('<b>Bison rodeo</b><br>'+mg.t.toFixed(1)+' / 8.0 s<br><span style="color:'+(R2.want?'#ff8a6a':'#e8c890')+'">'+arrow+'</span><br><small>balance '+'■'.repeat(Math.max(0,Math.round(R2.bal*10)))+'</small>'); }
+}
+
 /* ---------- compass: north is -z, east is +x, the same as every direction the game gives in words ---------- */
 var CMP_PPD=2.4, cmpStrip=document.getElementById('cmpStrip'), cmpDeg=document.getElementById('cmpDeg'), cmpTown=document.getElementById('cmpTown'), cmpCamp=document.getElementById('cmpCamp'), cmpGer=document.getElementById('cmpGer'), cmpLast=-999;
 (function(){ var names=['N','NE','E','SE','S','SW','W','NW'], h='';
@@ -3402,7 +3567,7 @@ function frame(now){
           var side=0.8+0.4*Math.min(1,Math.abs(pad.lx)), ease2=dh*(1-Math.exp(-0.42*ramp*side*dt)), cap=0.3*ramp*side*dt;   // and eases out as it comes round
           P.yaw+=clamp(ease2,-cap,cap); } } }
     else recT=0;
-    var il=Math.hypot(ix,iz), run=!aim&&(keys.ShiftLeft||keys.ShiftRight||pad.run||runK), top=(zmode?6.2:boat.on?(run?6.2:3.6):mount?(run?34:11):(run?10.5:5)*(holst?1.08:1))*(aim?0.4:1);
+    var il=Math.hypot(ix,iz), run=!aim&&(keys.ShiftLeft||keys.ShiftRight||pad.run||runK), top=(zmode?6.2:boat.on?(run?6.2:3.6):mount?(mg.game==='rodeo'||(mg.st==='count'&&mg.game==='barrels')?0:mount.bison?(run?17:7):(run?34:11)):(run?10.5:5)*(holst?1.08:1))*(aim?0.4:1);
     if(il===0)runK=false;
     if(!boat.on){ var wdN=waterDepth(P.x,P.z); if(wdN>0.05)top*=1-0.55*clamp(wdN/1.1,0,1); }
     if(il>1){ ix/=il; iz/=il; } ix*=top; iz*=top;
@@ -3513,7 +3678,7 @@ function frame(now){
     for(i=0;i<parts.length;i++){ var q=parts[i]; if(q.life>0){ q.life-=dt; q.v.y-=9*dt; q.m.position.addScaledVector(q.v,dt); if(q.life<=0||q.m.position.y<0)q.m.visible=false,q.life=0; } }
     for(i=0;i<weeds.length;i++){ var w=weeds[i]; w.position.x+=w.userData.s*(0.5+wind*0.75)*dt; w.position.y=0.7+Math.abs(Math.sin(T*2+w.userData.ph))*0.5; w.rotation.z-=w.userData.s*(0.5+wind*0.75)*dt; if(w.position.x>260){ w.position.x=-200; w.position.z=rnd(-140,140); } }
     for(i=0;i<walkers.length;i++){ var k=walkers[i]; if(zmode||k.scared)continue; k.z+=k.dir*k.s*dt; if(k.z>k.b)k.dir=-1; if(k.z<k.a)k.dir=1; k.g.position.set(k.x,0,k.z); k.g.rotation.y=k.dir>0?0:PI; swing(k.g.userData.p,T*5+i,0.5); }
-    updateCorral(dt); updateSpooks(dt); updateLegends(dt); updateTrip(dt); updateBuild(dt); updateNet(dt); updateMeteors(dt); updateUFO(dt); updateSouthSpooks(dt);
+    updateCorral(dt); updateSpooks(dt); updateLegends(dt); updateTrip(dt); updateBuild(dt); updateNet(dt); updateMeteors(dt); updateUFO(dt); updateSouthSpooks(dt); updateMinigames(dt); updateForest(dt);
     for(i=0;i<doors.length;i++){ var d=doors[i], near=Math.abs(P.z-10)<2&&Math.abs(P.x+8)<2.2, want2=near?(P.vx<0?-1:1)*1.25*d.dir*-1:0; d.a+=(want2-d.a)*Math.min(1,dt*6); d.g.rotation.y=d.a; }
     barkeep.rotation.y=Math.atan2(P.x-barkeep.position.x,P.z-barkeep.position.z);
     if(duel.state==='idle'&&duel.down<=0&&Math.hypot(P.x-bart.position.x,P.z-bart.position.z)<9) bart.rotation.y=Math.atan2(P.x-bart.position.x,P.z-bart.position.z);

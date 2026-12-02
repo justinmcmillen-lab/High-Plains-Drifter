@@ -12,9 +12,18 @@ const MAX_BLOCKS = 20000, MAX_PLAYERS = 24;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4', '.css': 'text/css', '.ico': 'image/x-icon' };
 
 // ---- the shared world: blocks, and the clock ----
-let world = { blocks: {}, startDay: 0.34, startedAt: Date.now() };
+let world = { blocks: {}, scores: {}, startDay: 0.34, startedAt: Date.now() };
 try { const w = JSON.parse(fs.readFileSync(WORLD, 'utf8')); if (w && w.blocks) world = Object.assign(world, w); } catch (e) {}
 let dirty = false;
+if (!world.scores) world.scores = {};
+// mini-game records: lower is better for the barrels and the cans, higher for the bison rodeo
+const GAMES = { barrels: { n: 'Barrel race', low: true, min: 5, max: 90 }, cans: { n: 'Tin-can shootout', low: true, min: 1, max: 120 }, rodeo: { n: 'Bison rodeo', low: false, min: 0, max: 8 } };
+function addScore(name, g, v) {
+  const G = GAMES[g]; const L = (world.scores[g] = world.scores[g] || []);
+  const i = L.findIndex(e => e[0] === name);
+  if (i >= 0) { if (G.low ? v >= L[i][1] : v <= L[i][1]) return false; L.splice(i, 1); }
+  L.push([name, v]); L.sort((a, b) => G.low ? a[1] - b[1] : b[1] - a[1]); L.length = Math.min(L.length, 10); dirty = true; return L.some(e => e[0] === name);
+}
 setInterval(() => { if (!dirty) return; dirty = false; fs.writeFile(WORLD + '.tmp', JSON.stringify(world), err => { if (!err) fs.rename(WORLD + '.tmp', WORLD, () => {}); }); }, 5000);
 function clock() {
   const days = world.startDay + (Date.now() - world.startedAt) / 1000 / DAY_SECONDS;
@@ -81,7 +90,7 @@ function handle(c, m) {
     c.name = String(m.name || 'Stranger').replace(/[^\w .'\-]/g, '').trim().slice(0, 20) || 'Stranger'; c.hat = (m.hat | 0) & 15;
     const blocks = Object.keys(world.blocks).map(k => { const p = k.split(',').map(Number); p.push(world.blocks[k]); return p; });
     const players = [...clients.values()].filter(o => o !== c && o.name).map(o => ({ id: o.id, name: o.name, hat: o.hat, st: o.st }));
-    send(c, { t: 'welcome', id: c.id, blocks, players, time: clock(), server: require('os').hostname() });
+    send(c, { t: 'welcome', id: c.id, blocks, players, scores: world.scores, time: clock(), server: require('os').hostname() });
     others(c, { t: 'join', id: c.id, name: c.name, hat: c.hat }); log(c.name + ' joined (' + clients.size + ' online)'); return;
   }
   if (!c.name) return;
@@ -94,6 +103,12 @@ function handle(c, m) {
     if (m.a) { if (world.blocks[key] !== undefined || t < 0 || t > 8 || Object.keys(world.blocks).length >= MAX_BLOCKS) return; world.blocks[key] = t; }
     else { if (world.blocks[key] === undefined) return; delete world.blocks[key]; }
     dirty = true; others(c, { t: 'blk', a: m.a ? 1 : 0, k: m.k, b: t });
+  } else if (m.t === 'score' && GAMES[m.g] && num(m.v)) {
+    const G = GAMES[m.g], v = Math.round(m.v * 10) / 10; if (v < G.min || v > G.max) return;
+    const now = Date.now(); if (now - (c.scoreT || 0) < 3000) return; c.scoreT = now;
+    const rec = addScore(c.name, m.g, v), top = world.scores[m.g][0];
+    const news = c.name + ' — ' + G.n + ': ' + v.toFixed(1) + ' s' + (top && top[0] === c.name && top[1] === v ? '. A new Territory record!' : rec ? '. On the board.' : '.');
+    everyone({ t: 'scores', scores: world.scores, news }); log(news);
   } else if (m.t === 'chat' && typeof m.msg === 'string') {
     const now = Date.now(); if (now - c.chatT < 700) return; c.chatT = now;
     const msg = m.msg.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 140); if (msg) { everyone({ t: 'chat', id: c.id, name: c.name, msg }); log(c.name + ': ' + msg); }

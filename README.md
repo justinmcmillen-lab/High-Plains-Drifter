@@ -78,3 +78,9 @@ Press **J** (or **R** with a full gun) to inspect the gun in your hand: it turns
 - UFOs that hum over the prairie at night and take cattle (and sometimes you); shoot one and it may drop something
 - Ghosts, treasure lights, a stranger at the crossroads, a ghost steamboat on the North Platte, a weeping woman at the lake, lights in the hills, and a black coach on the Gering road at midnight
 - Lizards, owls, coyotes, rattlesnakes, game to hunt, and a werewolf under the full moon
+
+## Rodeo grounds and the Wildcat Hills
+
+East of the ranch is a rodeo arena with three mini games: the bison rodeo (stay on 8 seconds, lean against the bucks with A/D or the left stick), the barrel race (on horseback, cloverleaf round three barrels) and the tin-can shootout. Your best times are kept in the browser; on a server the scoreboard keeps the top ten per game in world.json and announces new records to everyone.
+
+Wild bison can be ridden too: walk up to one and press E. The Wildcat Hills pine forest is south-west of Gering.
