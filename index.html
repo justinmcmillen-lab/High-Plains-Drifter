@@ -3298,6 +3298,195 @@ function updateMinigames(dt){
     mgHud('<b>Bison rodeo</b><br>'+mg.t.toFixed(1)+' / 8.0 s<br><span style="color:'+(R2.want?'#ff8a6a':'#e8c890')+'">'+arrow+'</span><br><small>balance '+'■'.repeat(Math.max(0,Math.round(R2.bal*10)))+'</small>'); }
 }
 
+/* ---------- cryptids: Bigfoot, the chupacabra, Mothman, the thunderbird, the hoop snake, the lake monster and the jackalope ---------- */
+var CRY={seen:{},list:[
+  ['bigfoot','Bigfoot','wood knocks in the Wildcat Hills pines, south-west of Gering'],
+  ['chupacabra','The chupacabra','something kills the goats out past the ranches, after dark'],
+  ['mothman','Mothman','red eyes in the dead cottonwood by the Gering bridge, nights'],
+  ['thunderbird','The thunderbird','a bird as big as a wagon, seen in the storms'],
+  ['hoopsnake','The hoop snake','rolls across the open prairie by day, tail in its mouth'],
+  ['lakemonster','Old Minnie of Lake Minatare','humps in the lake, any hour, if you sit and watch'],
+  ['jackalope','The jackalope','a jackrabbit with antlers. Shy.']]};
+try{ CRY.seen=JSON.parse(localStorage.getItem('dg_cryptids')||'{}'); }catch(e){}
+function cryN(){ var n=0; CRY.list.forEach(function(c){ if(CRY.seen[c[0]])n++; }); return n; }
+function spotted(id,msg){ if(CRY.seen[id])return; CRY.seen[id]=1; try{ localStorage.setItem('dg_cryptids',JSON.stringify(CRY.seen)); }catch(e){}
+  tone(523,0.3,'triangle',0.06); tone(415,0.3,'triangle',0.06,0.25); tone(311,0.6,'triangle',0.06,0.5); setMoney(10);
+  toast(msg+'  [Cryptid journal '+cryN()+' of '+CRY.list.length+' — the Gering Courier pays $10 for a credible account]',7);
+  if(cryN()===CRY.list.length)setTimeout(function(){ toast('Every cryptid in the Territory, seen with your own eyes. Nobody is ever going to believe you. The Courier sends $100 anyway.',8); setMoney(100); },8000); }
+var cFwd=new THREE.Vector3(), cTo=new THREE.Vector3();
+function inView(x,y,z,maxD,th){ cTo.set(x,y,z).sub(camera.position); var d=cTo.length(); if(d>maxD||d<0.5)return false; camera.getWorldDirection(cFwd); return cTo.dot(cFwd)/d>(th||0.86); }
+function eyeMat(c){ return new THREE.MeshBasicMaterial({color:c,fog:false}); }
+function cLimb(par,x,y,z,w,h,d,c){ var p=new THREE.Group(); p.position.set(x,y,z); par.add(p); box(w,h,d,c,0,-h/2,0,p); return p; }
+function cHitbox(par,w,h,d,y,o){ var hb=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false})); hb.position.y=y; par.add(hb); shootables.push(hb);
+  hb.userData.skip=function(){ return !o.on; }; hb.userData.hit=function(pt){ o.hit(pt); }; return hb; }
+function inWild(x,z){ return !inTown(x,z)&&Math.hypot(x-GER.x,z-GER.z)>60; }
+function cDmg(){ return (FG&&FG.dmg)||40; }
+
+/* the cryptid notice, on a board at the south edge of town */
+(function(){ var x=-13, z=82, y=groundH(x,z); var s=sign('CRYPTIDS · $10 REWARD',5.2,1.1,'#e8dcc0','#3a1a0a'); s.position.set(x,y+2.3,z-0.06); s.rotation.y=PI; scene.add(s);
+  var s2=s.clone(); s2.rotation.y=0; s2.position.z=z+0.12; scene.add(s2);
+  box(5.4,2.2,0.08,0x5a3a1c,x,y+2.1,z+0.03); box(0.2,3.2,0.2,0x5a3a1c,x-2.6,y+1.6,z); box(0.2,3.2,0.2,0x5a3a1c,x+2.6,y+1.6,z); col(x-2.7,x+2.7,z-0.15,z+0.15);
+  things.push({x:x,z:z,r:3.2,label:function(){ return 'Read the cryptid notice ('+cryN()+' of '+CRY.list.length+' seen)'; },go:function(){
+    toast('THE COURIER PAYS $10 FOR A CREDIBLE ACCOUNT OF — '+CRY.list.map(function(c){ return (CRY.seen[c[0]]?'✔ ':'• ')+c[1]+(CRY.seen[c[0]]?'':' ('+c[2]+')'); }).join('  '),12); }}); })();
+
+/* --- Bigfoot, in the Wildcat Hills --- */
+var BF={on:false,cool:20,t:0,x:0,z:0,dir:0,st:'',hp:0,ph:0,knockT:12,walked:0,prints:[],pi:0};
+(function(){ var g=new THREE.Group(), fur=mat(0x3a2a1e), fur2=mat(0x2e2016), face=mat(0x5a4636); BF.g=g; g.visible=false; scene.add(g);
+  BF.lL=cLimb(g,-0.32,1.2,0,0.46,1.2,0.5,fur2); BF.lR=cLimb(g,0.32,1.2,0,0.46,1.2,0.5,fur2);
+  box(1.15,1.3,0.75,fur,0,1.85,0,g); box(1.3,0.5,0.85,fur,0,2.45,-0.05,g); box(0.5,0.5,0.5,fur,0,2.85,0.12,g); box(0.38,0.3,0.12,face,0,2.8,0.38,g); box(0.42,0.12,0.14,fur2,0,2.98,0.36,g);
+  box(0.06,0.05,0.02,eyeMat(0xd8b070),-0.09,2.86,0.45,g); box(0.06,0.05,0.02,eyeMat(0xd8b070),0.09,2.86,0.45,g);
+  BF.aL=cLimb(g,-0.78,2.55,0,0.3,1.55,0.34,fur); BF.aR=cLimb(g,0.78,2.55,0,0.3,1.55,0.34,fur);
+  cHitbox(g,1.3,3.1,0.9,1.55,BF);
+  var pm=new THREE.MeshBasicMaterial({color:0x2a1e12,transparent:true,opacity:0.55,depthWrite:false});
+  for(var i=0;i<40;i++){ var p=new THREE.Mesh(new THREE.PlaneGeometry(0.24,0.44),pm); p.rotation.x=-PI/2; p.visible=false; scene.add(p); BF.prints.push(p); }
+  BF.thing={x:0,z:-9999,r:2.2,label:function(){ return BF.near?'Look at the footprint':null; },go:function(){ toast('A bare footprint, seventeen inches long and pressed an inch deep. Five toes. Whatever made it weighs as much as a horse and walks on two legs.',6); }}; things.push(BF.thing);
+})();
+BF.hit=function(pt){ burst(pt,0x3a2a1e,6,2); tone(140,1.2,'sawtooth',0.12,0,90); noise(0.8,0.2,300,'lowpass'); BF.st='flee'; BF.t=0; toast('It doesn’t go down. It screams — a sound no animal makes — and it’s gone into the trees.',5); spotted('bigfoot','Bigfoot. Eight feet if it’s an inch, and it looked right at you.'); };
+function inForestXZ(x,z){ var cx=(x+360)/210, cz=(z-1090)/240; return cx*cx+cz*cz<1; }
+function updateBigfoot(dt){ var B=BF, inF=inForestXZ(P.x,P.z);
+  // the nearest track
+  B.near=null; var bd=2.2; for(var i=0;i<B.prints.length;i++){ var p=B.prints[i]; if(!p.visible)continue; var d=Math.hypot(p.position.x-P.x,p.position.z-P.z); if(d<bd){ bd=d; B.near=p; } }
+  if(B.near){ B.thing.x=B.near.position.x; B.thing.z=B.near.position.z; }
+  if(inF){ B.knockT-=dt; if(B.knockT<=0){ B.knockT=rnd(18,40); if(R()<0.7){ for(var k=0;k<(R()<0.5?2:3);k++)noise(0.05,0.22,650,'bandpass',k*0.42); } else { tone(320,0.5,'sawtooth',0.035,0,560); tone(560,1.3,'sawtooth',0.03,0.45,380); } } }
+  if(!B.on){ B.cool-=dt; if(B.cool>0||!inF||zmode||mode!=='play')return;
+    for(var tr=0;tr<12;tr++){ var a=P.head+PI+rnd(-0.7,0.7), d0=rnd(55,80), x=P.x-Math.sin(P.head)*d0+rnd(-25,25), z=P.z-Math.cos(P.head)*d0+rnd(-25,25);
+      if(inForestXZ(x,z)&&waterDepth(x,z)<=0){ B.on=true; B.x=x; B.z=z; B.t=0; B.st='walk'; var tw=Math.atan2(P.x-x,P.z-z); B.dir=tw+(R()<0.5?PI/2:-PI/2); B.g.visible=true; B.walked=0; break; } }
+    return; }
+  B.t+=dt; var dp=Math.hypot(P.x-B.x,P.z-B.z), sp=1.7;
+  if(B.st==='walk'){ if(dp<34||B.t>28){ B.st='flee'; B.t=0; } }
+  if(B.st==='flee'){ B.dir=Math.atan2(B.x-P.x,B.z-P.z); sp=7.5; if(B.t<0.3&&dp<40){ tone(220,0.9,'sawtooth',0.05,0,140); } }
+  var ox=B.x, oz=B.z; B.x+=Math.sin(B.dir)*sp*dt; B.z+=Math.cos(B.dir)*sp*dt; forestPush(B,0.6);
+  B.walked+=Math.hypot(B.x-ox,B.z-oz); B.ph+=dt*sp*1.6;
+  if(B.walked>1.35){ B.walked=0; var p=B.prints[B.pi=(B.pi+1)%B.prints.length], side=(B.pi%2?0.3:-0.3); p.position.set(B.x+Math.cos(B.dir)*side,groundH(B.x,B.z)+0.04,B.z-Math.sin(B.dir)*side); p.rotation.z=B.dir+PI; p.visible=true; }
+  B.g.position.set(B.x,groundH(B.x,B.z),B.z); B.g.rotation.y=B.dir;
+  var sw=Math.sin(B.ph)*(B.st==='flee'?0.8:0.45); B.lL.rotation.x=sw; B.lR.rotation.x=-sw; B.aL.rotation.x=-sw*0.9; B.aR.rotation.x=sw*0.9; B.g.position.y+=Math.abs(Math.cos(B.ph))*0.06;
+  if(inView(B.x,groundH(B.x,B.z)+2,B.z,95))spotted('bigfoot','Bigfoot — walking upright between the pines, arms swinging past its knees. Then it isn’t there.');
+  if((B.st==='flee'&&(B.t>7||dp>120))||dp>160){ B.on=false; B.g.visible=false; B.cool=rnd(70,160); } }
+
+/* --- the chupacabra, out on the range at night --- */
+var CH={on:false,cool:60,hp:90,st:'',t:0,x:0,z:0,ry:0,bite:0,dead:false,ph:0,ang:0};
+(function(){ var g=new THREE.Group(), sk=mat(0x5a6452), sk2=mat(0x3e4a3a), sp=mat(0x22301e); CH.g=g; g.visible=false; scene.add(g);
+  box(0.42,0.46,1.05,sk,0,0.72,0,g); box(0.36,0.4,0.36,sk,0,0.84,0.66,g); box(0.22,0.18,0.32,sk2,0,0.76,0.95,g);
+  for(var i=0;i<7;i++){ var s=box(0.06,0.22+((i%3)*0.06),0.06,sp,0,1.05+((i%3)*0.03),0.5-i*0.15,g); s.rotation.x=-0.4; }
+  box(0.1,0.22,0.06,sk2,-0.14,1.12,0.62,g); box(0.1,0.22,0.06,sk2,0.14,1.12,0.62,g);
+  var em=eyeMat(0xff2a12); box(0.1,0.08,0.03,em,-0.11,0.9,0.85,g); box(0.1,0.08,0.03,em,0.11,0.9,0.85,g);
+  var t=box(0.06,0.06,0.6,sk2,0,0.75,-0.75,g); t.rotation.x=0.5;
+  CH.legs=[cLimb(g,-0.16,0.55,0.38,0.11,0.55,0.11,sk2),cLimb(g,0.16,0.55,0.38,0.11,0.55,0.11,sk2),cLimb(g,-0.16,0.55,-0.38,0.11,0.55,0.11,sk2),cLimb(g,0.16,0.55,-0.38,0.11,0.55,0.11,sk2)];
+  cHitbox(g,0.6,0.9,1.4,0.75,CH); })();
+CH.hit=function(pt){ if(CH.dead)return; CH.hp-=cDmg(); burst(pt,0x4a6a2a,7,2.4); tone(900,0.25,'sawtooth',0.06,0,1400);
+  if(CH.hp<=0){ CH.dead=true; CH.st='dead'; CH.t=0; CH.g.rotation.z=PI/2; noise(0.4,0.2,1500,'bandpass'); setMoney(40);
+    toast('The chupacabra is dead. Up close it’s hairless, grey-green, with a row of spines down its back. The ranchers pay $40 a head and don’t ask questions.',7); spotted('chupacabra','The chupacabra.'); }
+  else { CH.st='back'; CH.t=0; } };
+function updateChupa(dt){ var C=CH;
+  if(!C.on){ C.cool-=dt; if(C.cool>0||!isNight||zmode||mode!=='play'||!inWild(P.x,P.z)||R()>dt*0.3)return;
+    var a=P.head+rnd(-1,1); C.x=P.x+Math.sin(a)*42; C.z=P.z+Math.cos(a)*42; if(waterDepth(C.x,C.z)>0)return;
+    C.on=true; C.dead=false; C.hp=90; C.st='stalk'; C.t=0; C.ang=Math.atan2(C.x-P.x,C.z-P.z); C.g.visible=true; C.g.rotation.z=0;
+    noise(0.6,0.05,2600,'bandpass'); return; }
+  C.t+=dt; var gy=groundH(C.x,C.z);
+  if(C.dead){ C.g.position.set(C.x,gy+0.2,C.z); if(!isNight&&C.t>5||Math.hypot(P.x-C.x,P.z-C.z)>200){ C.on=false; C.g.visible=false; C.cool=rnd(200,400); } return; }
+  if(!isNight||inTown(P.x,P.z)||Math.hypot(P.x-C.x,P.z-C.z)>140){ C.st='leave'; }
+  var dx=P.x-C.x, dz=P.z-C.z, d=Math.hypot(dx,dz)||1, tx, tz, sp;
+  if(C.st==='stalk'){ C.ang+=dt*0.35; var r=15; tx=P.x+Math.sin(C.ang)*r; tz=P.z+Math.cos(C.ang)*r; sp=6; if(R()<dt*0.5)noise(0.35,0.05,2400,'bandpass'); if(C.t>rnd(5,9)){ C.st='lunge'; C.t=0; tone(1100,0.3,'sawtooth',0.07,0,700); } }
+  else if(C.st==='lunge'){ tx=P.x; tz=P.z; sp=13; if(d<1.5){ if(mode==='play'&&!zmode){ hp-=9; sinceHit=0; $('hurt').style.opacity=0.45; setTimeout(function(){$('hurt').style.opacity=0;},180); noise(0.12,0.3,1800,'bandpass'); tone(300,0.2,'sawtooth',0.1,0,120); }
+      spotted('chupacabra','The chupacabra — spines, red eyes, and it just bit you.'); C.st='back'; C.t=0; } if(C.t>3){ C.st='back'; C.t=0; } }
+  else if(C.st==='back'){ tx=C.x-dx/d*10; tz=C.z-dz/d*10; sp=10; if(C.t>1.4){ C.st='stalk'; C.t=0; C.ang=Math.atan2(C.x-P.x,C.z-P.z); } }
+  else { tx=C.x-dx/d*10; tz=C.z-dz/d*10; sp=12; if(d>110||C.t>12){ C.on=false; C.g.visible=false; C.cool=rnd(150,300); return; } }
+  var mx=tx-C.x, mz=tz-C.z, ml=Math.hypot(mx,mz); if(ml>0.05){ var st=Math.min(ml,sp*dt); C.x+=mx/ml*st; C.z+=mz/ml*st; C.ry=Math.atan2(mx,mz); }
+  C.ph+=dt*sp*2.2; for(var i=0;i<4;i++)C.legs[i].rotation.x=Math.sin(C.ph+(i%2?PI:0)+(i>1?PI/2:0))*0.6;
+  C.g.position.set(C.x,groundH(C.x,C.z),C.z); C.g.rotation.y=C.ry;
+  if(inView(C.x,gy+0.8,C.z,30))spotted('chupacabra','The chupacabra — low, hairless, spines down its back, red eyes in the dark. It’s circling you.'); }
+
+/* --- Mothman, on the dead cottonwood by the Gering bridge --- */
+var MM={x:16,z:BRZ-14,on:false,st:'perch',t:0,vy:0};
+(function(){ var x=MM.x, z=MM.z; if(waterDepth(x,z)>0){ MM.x=x=26; MM.z=z=BRZ-24; } var y=groundH(x,z), bk=mat(0x4a4038);
+  cyl(0.35,0.55,9,bk,x,y+4.5,z,null,7); var b1=cyl(0.14,0.2,4,bk,x+1.2,y+8,z,null,6); b1.rotation.z=-0.9; var b2=cyl(0.12,0.18,3.4,bk,x-1,y+7.2,z+0.4,null,6); b2.rotation.z=0.8; col(x-0.5,x+0.5,z-0.5,z+0.5);
+  var g=new THREE.Group(), dk=mat(0x14110f), dk2=mat(0x221c18); MM.g=g; g.position.set(x+1.9,y+8.9,z); scene.add(g);
+  box(0.7,1.4,0.5,dk,0,0.9,0,g); box(0.5,0.5,0.45,dk,0,1.75,0,g); box(0.18,0.7,0.18,dk,-0.18,0.0,0,g); box(0.18,0.7,0.18,dk,0.18,0,0,g);
+  var em=eyeMat(0xff2010); box(0.2,0.16,0.04,em,-0.13,1.8,0.24,g); box(0.2,0.16,0.04,em,0.13,1.8,0.24,g);
+  MM.wL=new THREE.Group(); MM.wL.position.set(-0.3,1.5,-0.2); g.add(MM.wL); box(2.4,1.8,0.06,dk2,-1.1,-0.6,0,MM.wL);
+  MM.wR=new THREE.Group(); MM.wR.position.set(0.3,1.5,-0.2); g.add(MM.wR); box(2.4,1.8,0.06,dk2,1.1,-0.6,0,MM.wR);
+  MM.y0=g.position.y; MM.gx=g.position.x; g.rotation.y=-PI/2+0.5; g.visible=false;
+  cHitbox(g,1.2,2.4,1,1,MM); })();
+MM.hit=function(){ if(MM.st==='perch'){ MM.st='fly'; MM.t=0; } tone(1400,0.8,'sawtooth',0.07,0,2200); };
+function updateMothman(dt){ var M=MM, night=isNight&&!zmode;
+  if(!night){ M.on=false; M.g.visible=false; M.st='perch'; M.g.position.set(M.gx,M.y0,M.z); M.wL.rotation.y=M.wR.rotation.y=0; return; }
+  if(M.st==='gone')return;
+  M.on=true; M.g.visible=true; var d=Math.hypot(P.x-M.x,P.z-M.z);
+  if(M.st==='perch'){ M.wL.rotation.y=0.15; M.wR.rotation.y=-0.15; M.g.rotation.y=Math.atan2(P.x-M.gx,P.z-M.z); if(d<38){ M.st='fly'; M.t=0; } }
+  if(M.st==='fly'){ if(M.t===0){ tone(1300,1.1,'sawtooth',0.08,0,2600); tone(1700,0.9,'square',0.03,0.1,2400); noise(1,0.08,3000,'highpass'); spotted('mothman','Mothman. It stood up on the branch — man-sized, wings like a cloak — and screamed at you.'); }
+    M.t+=dt; var f=Math.sin(M.t*7)*0.9; M.wL.rotation.y=f; M.wR.rotation.y=-f; M.g.position.y+=dt*(4+M.t*3); M.g.position.x+=dt*9; M.g.position.z+=dt*6;
+    if(M.t>9){ M.st='gone'; M.on=false; M.g.visible=false; } return; }
+  if(inView(M.gx,M.y0+1.6,M.z,140)&&M.st==='perch'&&d<140&&R()<dt*0.6&&!CRY.seen.mothman)toast('Two red eyes, high up in the dead cottonwood by the bridge. Not moving. Watching.',4); }
+var mmNight=false;
+function mothReset(){ if(isNight&&!mmNight){ mmNight=true; MM.st='perch'; MM.g.position.set(MM.gx,MM.y0,MM.z); } if(!isNight)mmNight=false; }
+
+/* --- the thunderbird --- */
+var TB={on:false,cool:240,t:0,cx:0,cz:0,a:0,ph:0,leave:false};
+(function(){ var g=new THREE.Group(), f=mat(0x2a2018), f2=mat(0x6a5a44), bk=mat(0xd8b030); TB.g=g; g.visible=false; scene.add(g);
+  box(1.4,1.2,5,f,0,0,0,g); box(0.9,0.9,1.1,f,0,0.3,2.8,g); box(0.3,0.3,0.9,bk,0,0.15,3.6,g); box(2.6,0.15,1.8,f,0,0,-3,g);
+  box(0.06,0.06,0.02,eyeMat(0xffe070),-0.35,0.45,3.3,g); box(0.06,0.06,0.02,eyeMat(0xffe070),0.35,0.45,3.3,g);
+  TB.wL=new THREE.Group(); TB.wL.position.set(-0.6,0.3,0.3); g.add(TB.wL); box(7,0.2,2.6,f,-3.5,0,0,TB.wL); box(2.6,0.12,1.8,f2,-6.2,0,-0.4,TB.wL);
+  TB.wR=new THREE.Group(); TB.wR.position.set(0.6,0.3,0.3); g.add(TB.wR); box(7,0.2,2.6,f,3.5,0,0,TB.wR); box(2.6,0.12,1.8,f2,6.2,0,-0.4,TB.wR);
+  cHitbox(g,15,2,5,0,TB); })();
+TB.hit=function(){ toast('The ball went clean through and it never even flinched.',3.5); TB.leave=true; };
+function updateThunderbird(dt){ var B=TB, storm=wxNow.rain>0.5;
+  if(!B.on){ B.cool-=dt; if(B.cool>0||zmode||mode!=='play'||(!storm&&R()>dt/400)||(storm&&R()>dt*0.05))return;
+    B.on=true; B.t=0; B.leave=false; B.cx=P.x; B.cz=P.z; B.a=rnd(0,PI*2); B.g.visible=true; return; }
+  B.t+=dt; B.a+=dt*0.16; B.cx+=(P.x-B.cx)*dt*0.1; B.cz+=(P.z-B.cz)*dt*0.1;
+  var r=85, x=B.cx+Math.cos(B.a)*r, z=B.cz+Math.sin(B.a)*r, y=groundH(B.cx,B.cz)+62;
+  if(B.t>45||B.leave){ B.lt=(B.lt||0)+dt; x+=Math.cos(B.a+PI/2)*B.lt*30; y+=B.lt*8; if(B.lt>12){ B.on=false; B.g.visible=false; B.lt=0; B.cool=rnd(300,700); return; } } else B.lt=0;
+  var px=B.g.position.x, pz=B.g.position.z; B.g.position.set(x,y,z); B.g.rotation.y=Math.atan2(x-px,z-pz); B.g.rotation.z=-0.25;
+  var oph=B.ph; B.ph+=dt*1.5; var f=Math.sin(B.ph)*0.5; B.wL.rotation.z=f; B.wR.rotation.z=-f;
+  if(Math.floor(oph/(2*PI))!==Math.floor(B.ph/(2*PI))){ var dd=Math.hypot(x-P.x,z-P.z); noise(0.6,clamp(0.22-dd/700,0.02,0.2),80,'lowpass'); }
+  if(R()<dt*0.07)tone(700,1.2,'sawtooth',0.04,0,420);
+  if(inView(x,y,z,260,0.62))spotted('thunderbird','The thunderbird — wings forty feet tip to tip, riding the storm over your head. The Lakota say its wingbeats are the thunder.'); }
+
+/* --- the hoop snake --- */
+var HS={on:false,cool:120,t:0,x:0,z:0,dir:0,dead:false,spin:0};
+(function(){ var g=new THREE.Group(); HS.g=g; g.visible=false; scene.add(g);
+  var inner=new THREE.Group(); inner.position.y=0.62; g.add(inner); HS.inner=inner;
+  var tor=new THREE.Mesh(new THREE.TorusGeometry(0.55,0.08,8,24),new THREE.MeshLambertMaterial({color:0x8a7a3a})); inner.add(tor);
+  for(var i=0;i<8;i++){ var a=i/8*PI*2; var bnd=new THREE.Mesh(new THREE.TorusGeometry(0.085,0.03,5,8),mat(0x3a2a14)); bnd.position.set(Math.cos(a)*0.55,Math.sin(a)*0.55,0); bnd.rotation.x=PI/2; bnd.rotation.y=a; inner.add(bnd); }
+  box(0.2,0.14,0.26,0x6a5a2a,0,0.58,0,inner); box(0.04,0.04,0.02,eyeMat(0xffd040),-0.06,0.62,0.12,inner); box(0.04,0.04,0.02,eyeMat(0xffd040),0.06,0.62,0.12,inner);
+  cHitbox(g,1.3,1.3,0.4,0.62,HS); })();
+HS.hit=function(pt){ if(HS.dead)return; HS.dead=true; HS.t=0; burst(pt,0x6a5a2a,6,2); tone(500,0.3,'sawtooth',0.05,0,200); setMoney(5);
+  toast('The hoop snake lets go of its tail and flops flat — just a snake after all. Mostly. Bounty: $5.',5); spotted('hoopsnake','The hoop snake.'); };
+function updateHoop(dt){ var H=HS;
+  if(!H.on){ H.cool-=dt; if(H.cool>0||isNight||zmode||mode!=='play'||!inWild(P.x,P.z)||inForestXZ(P.x,P.z)||R()>dt*0.03)return;
+    var a=rnd(0,PI*2); H.x=P.x+Math.sin(a)*55; H.z=P.z+Math.cos(a)*55; if(waterDepth(H.x,H.z)>0)return;
+    H.on=true; H.dead=false; H.t=0; H.g.visible=true; H.g.rotation.x=0; H.inner.position.y=0.62; return; }
+  H.t+=dt; var dx=P.x-H.x, dz=P.z-H.z, d=Math.hypot(dx,dz)||1;
+  if(H.dead){ H.g.rotation.x=0; H.inner.position.y=0.1; H.inner.rotation.x=PI/2; if(H.t>20){ H.on=false; H.g.visible=false; H.inner.rotation.x=0; H.cool=rnd(240,480); } H.g.position.set(H.x,groundH(H.x,H.z),H.z); return; }
+  if(H.t<14&&d>3)H.dir=Math.atan2(dx,dz)+Math.sin(H.t*0.7)*0.15;
+  var sp=9; H.x+=Math.sin(H.dir)*sp*dt; H.z+=Math.cos(H.dir)*sp*dt; H.spin+=sp/0.62*dt;
+  H.g.position.set(H.x,groundH(H.x,H.z),H.z); H.g.rotation.y=H.dir+PI/2; H.inner.rotation.z=H.spin;
+  if(R()<dt*3)noise(0.08,0.03,900,'bandpass');
+  if(d<1.3&&!H.bit&&mode==='play'&&!zmode){ H.bit=true; hp-=7; venom=Math.max(venom,2); sinceHit=0; noise(0.1,0.3,2500,'bandpass'); $('hurt').style.opacity=0.45; setTimeout(function(){$('hurt').style.opacity=0;},180); spotted('hoopsnake','A hoop snake — it came rolling across the prairie with its tail in its mouth and bit you on the way past.'); }
+  if(d>4)H.bit=false;
+  if(inView(H.x,groundH(H.x,H.z)+0.6,H.z,40))spotted('hoopsnake','A hoop snake — tail in its mouth, rolling across the prairie like a wagon hoop, straight at you.');
+  if(H.t>30||d>120){ H.on=false; H.g.visible=false; H.cool=rnd(200,420); } }
+
+/* --- Old Minnie, the Lake Minatare monster --- */
+var LM={on:false,cool:60,t:0,x:0,z:0,dir:0};
+(function(){ var g=new THREE.Group(), sk=new THREE.MeshLambertMaterial({color:0x2a3a2e,flatShading:true}); LM.g=g; g.visible=false; scene.add(g);
+  for(var i=0;i<3;i++){ var h=new THREE.Mesh(new THREE.TorusGeometry(1.1-i*0.15,0.45-i*0.06,8,14,PI),sk); h.position.set(0,0,-i*3.2); h.rotation.y=PI/2; g.add(h); }
+  var nk=cyl(0.35,0.5,3.4,sk,0,1.4,2.4,g,8); nk.rotation.x=0.35; box(0.7,0.55,1.1,sk,0,3,3.1,g); box(0.08,0.08,0.02,eyeMat(0xd0e070),-0.2,3.15,3.66,g); box(0.08,0.08,0.02,eyeMat(0xd0e070),0.2,3.15,3.66,g);
+  cHitbox(g,2.5,4,12,1.2,LM); })();
+LM.hit=function(pt){ burst(pt,0xd8e8f0,8,2); LM.t=Math.max(LM.t,LM.life-2.5); tone(110,1,'sawtooth',0.06,0,70); };
+function updateLake(dt){ var L=LM, dl=Math.hypot((P.x-LK.x)/LK.rx,(P.z-LK.z)/LK.rz);
+  if(!L.on){ L.cool-=dt; if(L.cool>0||dl>1.8||zmode||R()>dt*0.04)return;
+    for(var tr=0;tr<15;tr++){ var e=lakeEdge(rnd(0,PI*2),rnd(0.2,0.6)); if(waterDepth(e[0],e[1])>1.6&&waterDepth(e[0]+8,e[1])>1.2&&Math.hypot(e[0]-P.x,e[1]-P.z)>40){ L.on=true; L.x=e[0]; L.z=e[1]; L.t=0; L.life=rnd(18,26); L.dir=Math.atan2(LK.x-L.x,LK.z-L.z)+rnd(-1,1); L.g.visible=true; splashAt(L.x,L.z,1.4); break; } }
+    return; }
+  L.t+=dt; L.x+=Math.sin(L.dir)*2.6*dt; L.z+=Math.cos(L.dir)*2.6*dt; if(waterDepth(L.x,L.z)<1)L.dir+=dt*1.5;
+  var rise=Math.min(1,L.t/3,Math.max(0,(L.life-L.t)/3));
+  L.g.position.set(L.x,WL-2.6+rise*2.6+Math.sin(L.t*1.3)*0.15,L.z); L.g.rotation.y=L.dir;
+  if(R()<dt*1.2)splashAt(L.x-Math.sin(L.dir)*7,L.z-Math.cos(L.dir)*7,0.5);
+  if(rise>0.7&&inView(L.x,WL+1,L.z,240))spotted('lakemonster','Old Minnie — three humps and a long neck, cutting across Lake Minatare. Then it goes under without a ripple.');
+  if(L.t>L.life){ L.on=false; L.g.visible=false; splashAt(L.x,L.z,1.2); L.cool=rnd(150,320); } }
+
+function updateCryptids(dt){ updateBigfoot(dt); updateChupa(dt); mothReset(); updateMothman(dt); updateThunderbird(dt); updateHoop(dt); updateLake(dt);
+  if(!CRY.seen.jackalope)critters.forEach(function(c){ if(c.kind==='jackalope'&&c.alive&&inView(c.x,groundH(c.x,c.z)+0.4,c.z,28))spotted('jackalope','A jackalope — antlers on a jackrabbit, bold as you please.'); }); }
+
 /* ---------- compass: north is -z, east is +x, the same as every direction the game gives in words ---------- */
 var CMP_PPD=2.4, cmpStrip=document.getElementById('cmpStrip'), cmpDeg=document.getElementById('cmpDeg'), cmpTown=document.getElementById('cmpTown'), cmpCamp=document.getElementById('cmpCamp'), cmpGer=document.getElementById('cmpGer'), cmpLast=-999;
 (function(){ var names=['N','NE','E','SE','S','SW','W','NW'], h='';
@@ -3678,7 +3867,7 @@ function frame(now){
     for(i=0;i<parts.length;i++){ var q=parts[i]; if(q.life>0){ q.life-=dt; q.v.y-=9*dt; q.m.position.addScaledVector(q.v,dt); if(q.life<=0||q.m.position.y<0)q.m.visible=false,q.life=0; } }
     for(i=0;i<weeds.length;i++){ var w=weeds[i]; w.position.x+=w.userData.s*(0.5+wind*0.75)*dt; w.position.y=0.7+Math.abs(Math.sin(T*2+w.userData.ph))*0.5; w.rotation.z-=w.userData.s*(0.5+wind*0.75)*dt; if(w.position.x>260){ w.position.x=-200; w.position.z=rnd(-140,140); } }
     for(i=0;i<walkers.length;i++){ var k=walkers[i]; if(zmode||k.scared)continue; k.z+=k.dir*k.s*dt; if(k.z>k.b)k.dir=-1; if(k.z<k.a)k.dir=1; k.g.position.set(k.x,0,k.z); k.g.rotation.y=k.dir>0?0:PI; swing(k.g.userData.p,T*5+i,0.5); }
-    updateCorral(dt); updateSpooks(dt); updateLegends(dt); updateTrip(dt); updateBuild(dt); updateNet(dt); updateMeteors(dt); updateUFO(dt); updateSouthSpooks(dt); updateMinigames(dt); updateForest(dt);
+    updateCorral(dt); updateSpooks(dt); updateLegends(dt); updateTrip(dt); updateBuild(dt); updateNet(dt); updateMeteors(dt); updateUFO(dt); updateSouthSpooks(dt); updateMinigames(dt); updateForest(dt); updateCryptids(dt);
     for(i=0;i<doors.length;i++){ var d=doors[i], near=Math.abs(P.z-10)<2&&Math.abs(P.x+8)<2.2, want2=near?(P.vx<0?-1:1)*1.25*d.dir*-1:0; d.a+=(want2-d.a)*Math.min(1,dt*6); d.g.rotation.y=d.a; }
     barkeep.rotation.y=Math.atan2(P.x-barkeep.position.x,P.z-barkeep.position.z);
     if(duel.state==='idle'&&duel.down<=0&&Math.hypot(P.x-bart.position.x,P.z-bart.position.z)<9) bart.rotation.y=Math.atan2(P.x-bart.position.x,P.z-bart.position.z);
