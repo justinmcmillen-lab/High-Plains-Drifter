@@ -2,17 +2,46 @@
 
 By Justin McMillen
 
-A 3D Wild West game that runs in your web browser: ride, shoot, drink, hunt and survive the night in a frontier town under Scotts Bluff and Chimney Rock. It is also a showcase of historical firearms, each modelled and loaded the way the real one was.
+A 3D Wild West game that runs in your web browser: ride, shoot, drink, hunt, build and survive the night in a frontier town under Scotts Bluff and Chimney Rock, with Gering, the North Platte and Lake Minatare to the south. It is also a showcase of historical firearms, each modelled and loaded the way the real one was.
 
 ![Guns of Dusty Gulch](gun-showcase.jpg)
 
-## Play
+## Play on your own
 
-Open `index.html` in a desktop browser (Chrome, Edge, Firefox or Safari). It needs an internet connection the first time to load the three.js 3D library.
+Open `index.html` in a desktop browser (Chrome, Edge, Firefox or Safari). Anything you build is saved in that browser.
 
-To play it online, turn on GitHub Pages for this repository (Settings → Pages → deploy from the `main` branch); the game will then be at https://justinmcmillen-lab.github.io/High-Plains-Drifter/
+## Host it on Terminus (multiplayer)
 
-A 20-second trailer cut from real gameplay is in `dusty-gulch-gameplay-ad.mp4`.
+`server.js` serves the game and puts everyone who connects into the same Territory: you see each other, hear each other's shots, talk, and build in one shared world that the server saves. It needs nothing but Node.js.
+
+On Terminus (Debian):
+
+```bash
+sudo apt update && sudo apt install -y nodejs git
+sudo git clone https://github.com/justinmcmillen-lab/High-Plains-Drifter.git /opt/dusty-gulch
+cd /opt/dusty-gulch && node server.js
+```
+
+Then, from any computer or phone on your network or your Tailscale, open **http://terminus:8080** (or Terminus's Tailscale address, e.g. `http://100.x.y.z:8080`). Each player types a name on the title screen and rides in. Press Ctrl+C to stop it.
+
+To keep it running all the time and start it after a reboot:
+
+```bash
+sudo cp /opt/dusty-gulch/dusty-gulch.service /etc/systemd/system/
+sudo systemctl enable --now dusty-gulch
+journalctl -u dusty-gulch -f          # watch who joins and what they say
+```
+
+To update to the newest version: `cd /opt/dusty-gulch && sudo git pull && sudo systemctl restart dusty-gulch`. Everything players have built is kept in `/var/lib/dusty-gulch/world.json` and survives updates.
+
+`three.min.js` (the three.js 3D library, MIT licence) is included, so the game still loads if Terminus has no internet connection.
+
+**Shared between players:** positions, horses, gunshots, chat, everything built, and the time of day (so the full moon comes for everyone at once).
+**Each player's own:** zombies, animals, weather, money and guns. Shots don't hurt other players.
+
+## Building
+
+Press **N** (or tap the controller's touchpad) to start building. Pick a block with the mouse wheel or **1–9**: logs, planks, stone, adobe, brick, shingles, glass, a door and a lantern. Click to place, right-click to remove (R2 and L2 on the controller). Walls stop you and the zombies; you can stand and climb on blocks, and lanterns light the room at night.
 
 ## The guns
 
@@ -33,16 +62,19 @@ Press **J** (or **R** with a full gun) to inspect the gun in your hand: it turns
 
 ## Controls
 
-**Keyboard and mouse:** WASD move · mouse look · click fire · R reload · J inspect · E interact · Shift run · Space jump · G gun tricks · H holster · X left-hand weapon · T first/third person · B camp · 1–9, 0 switch weapons.
+**Keyboard and mouse:** WASD move · mouse look · click fire · R reload · J inspect · E interact · Shift run · Space jump · G gun tricks · H holster · X left-hand weapon · T first/third person · B camp · N build · Enter talk (multiplayer) · 1–9, 0 switch weapons.
 
-**PS5 controller:** left stick move · right stick look · R1/R2 right hand · L1/L2 left hand or sights · □ reload · △ interact · ✕ jump · R3 tricks · D-pad weapons and holster.
+**PS5 controller:** left stick move · right stick look · R1/R2 right hand · L1/L2 left hand or sights · □ reload · △ interact · ✕ jump · R3 tricks · D-pad weapons and holster · tap the touchpad to build.
 
 ## Features
 
 - Day and night, weather, lightning, aurora, sun dogs and a moon with real phases
+- Gering, the North Platte, Lake Minatare, a rowboat and fishing
 - Zombies at night; get bitten and you become one
 - Horses that gallop and jump, a stagecoach and riders on the range
 - The O.K. Corral gunfight, Wild Bill Hickok, Annie Oakley, Billy the Kid, Bass Reeves and more
 - Camping, cooking and cartridge-rolling by the fire
+- Meteorites: falling stars that land near you at night, and old ones out in the hills; sell them to the assayer in Gering
+- UFOs that hum over the prairie at night and take cattle (and sometimes you); shoot one and it may drop something
+- Ghosts, treasure lights, a stranger at the crossroads, a ghost steamboat on the North Platte, a weeping woman at the lake, lights in the hills, and a black coach on the Gering road at midnight
 - Lizards, owls, coyotes, rattlesnakes, game to hunt, and a werewolf under the full moon
-- Ghosts, treasure lights and a stranger at the crossroads at midnight

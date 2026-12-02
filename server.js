@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+// Dusty Gulch server: serves the game and lets everyone on it share one Territory.
+// No packages needed — just Node.js 14 or newer.   Run:  node server.js   (PORT=8080 by default)
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+
+const PORT = +process.env.PORT || 8080;
+const ROOT = __dirname;
+const WORLD = process.env.WORLD_FILE || path.join(ROOT, 'world.json');   // where the blocks people build are kept
+const DAY_SECONDS = 540;                 // one in-game day, same as the game
+const MAX_BLOCKS = 20000, MAX_PLAYERS = 24;
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4', '.css': 'text/css', '.ico': 'image/x-icon' };
+
+// ---- the shared world: blocks, and the clock ----
+let world = { blocks: {}, startDay: 0.34, startedAt: Date.now() };
+try { const w = JSON.parse(fs.readFileSync(WORLD, 'utf8')); if (w && w.blocks) world = Object.assign(world, w); } catch (e) {}
+let dirty = false;
+setInterval(() => { if (!dirty) return; dirty = false; fs.writeFile(WORLD + '.tmp', JSON.stringify(world), err => { if (!err) fs.rename(WORLD + '.tmp', WORLD, () => {}); }); }, 5000);
+function clock() {
+  const days = world.startDay + (Date.now() - world.startedAt) / 1000 / DAY_SECONDS;
+  return { d: days % 1, c: Math.floor(days), m: (0.36 + days / 8) % 1 };
+}
+
+// ---- web server ----
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (p === '/') p = '/index.html';
+  const file = path.normalize(path.join(ROOT, p));
+  if (!file.startsWith(ROOT) || path.basename(file).startsWith('.') || /world\.json|server\.js/.test(file)) { res.writeHead(404); return res.end('Not found'); }
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache' });
+    fs.createReadStream(file).pipe(res);
+  });
+});
+
+// ---- a small WebSocket implementation (RFC 6455, text frames only) ----
+const clients = new Map(); let nextId = 1;
+server.on('upgrade', (req, sock) => {
+  if ((req.url || '').split('?')[0] !== '/ws' || !req.headers['sec-websocket-key']) return sock.destroy();
+  if (clients.size >= MAX_PLAYERS) return sock.destroy();
+  const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
+  sock.setNoDelay(true);
+  const c = { id: nextId++, sock, buf: Buffer.alloc(0), name: null, hat: 0, st: null, alive: true, lastSt: 0, chatT: 0 };
+  clients.set(c.id, c);
+  sock.on('data', d => { c.buf = Buffer.concat([c.buf, d]); if (c.buf.length > 1 << 20) return sock.destroy(); readFrames(c); });
+  sock.on('close', () => drop(c)); sock.on('error', () => drop(c));
+});
+function frame(op, payload) {
+  const len = payload.length; let head;
+  if (len < 126) head = Buffer.from([0x80 | op, len]);
+  else if (len < 65536) { head = Buffer.alloc(4); head[0] = 0x80 | op; head[1] = 126; head.writeUInt16BE(len, 2); }
+  else { head = Buffer.alloc(10); head[0] = 0x80 | op; head[1] = 127; head.writeBigUInt64BE(BigInt(len), 2); }
+  return Buffer.concat([head, payload]);
+}
+function readFrames(c) {
+  for (;;) {
+    const b = c.buf; if (b.length < 2) return;
+    const op = b[0] & 15, masked = b[1] & 128; let len = b[1] & 127, off = 2;
+    if (len === 126) { if (b.length < 4) return; len = b.readUInt16BE(2); off = 4; }
+    else if (len === 127) { if (b.length < 10) return; len = Number(b.readBigUInt64BE(2)); off = 10; }
+    if (len > 256 * 1024) return c.sock.destroy();
+    const need = off + (masked ? 4 : 0) + len; if (b.length < need) return;
+    let data = b.slice(off + (masked ? 4 : 0), need);
+    if (masked) { const k = b.slice(off, off + 4); data = Buffer.from(data); for (let i = 0; i < data.length; i++) data[i] ^= k[i & 3]; }
+    c.buf = b.slice(need);
+    if (op === 8) { try { c.sock.end(frame(8, Buffer.alloc(0))); } catch (e) {} return drop(c); }
+    if (op === 9) { send(c, null, frame(10, data)); continue; }
+    if (op === 1) { let m; try { m = JSON.parse(data.toString('utf8')); } catch (e) { continue; } handle(c, m); }
+  }
+}
+function send(c, obj, raw) { if (!c.alive) return; try { c.sock.write(raw || frame(1, Buffer.from(JSON.stringify(obj)))); } catch (e) {} }
+function others(c, obj) { const raw = frame(1, Buffer.from(JSON.stringify(obj))); for (const o of clients.values()) if (o !== c && o.name) send(o, null, raw); }
+function everyone(obj) { const raw = frame(1, Buffer.from(JSON.stringify(obj))); for (const o of clients.values()) if (o.name) send(o, null, raw); }
+function drop(c) { if (!c.alive) return; c.alive = false; clients.delete(c.id); try { c.sock.destroy(); } catch (e) {} if (c.name) { others(c, { t: 'leave', id: c.id }); log(c.name + ' left (' + clients.size + ' online)'); } }
+const num = v => typeof v === 'number' && isFinite(v);
+function handle(c, m) {
+  if (!m || typeof m.t !== 'string') return;
+  if (m.t === 'hello' && !c.name) {
+    c.name = String(m.name || 'Stranger').replace(/[^\w .'\-]/g, '').trim().slice(0, 20) || 'Stranger'; c.hat = (m.hat | 0) & 15;
+    const blocks = Object.keys(world.blocks).map(k => { const p = k.split(',').map(Number); p.push(world.blocks[k]); return p; });
+    const players = [...clients.values()].filter(o => o !== c && o.name).map(o => ({ id: o.id, name: o.name, hat: o.hat, st: o.st }));
+    send(c, { t: 'welcome', id: c.id, blocks, players, time: clock(), server: require('os').hostname() });
+    others(c, { t: 'join', id: c.id, name: c.name, hat: c.hat }); log(c.name + ' joined (' + clients.size + ' online)'); return;
+  }
+  if (!c.name) return;
+  if (m.t === 'st' && Array.isArray(m.s) && m.s.length >= 6 && m.s.slice(0, 4).every(num)) {
+    const now = Date.now(); if (now - c.lastSt < 40) return; c.lastSt = now;
+    c.st = m.s.slice(0, 6); others(c, { t: 'st', id: c.id, s: c.st });
+  } else if (m.t === 'shot') others(c, { t: 'shot', id: c.id });
+  else if (m.t === 'blk' && Array.isArray(m.k) && m.k.length === 3 && m.k.every(v => Number.isInteger(v) && Math.abs(v) < 5000)) {
+    const key = m.k.join(','), t = m.b | 0;
+    if (m.a) { if (world.blocks[key] !== undefined || t < 0 || t > 8 || Object.keys(world.blocks).length >= MAX_BLOCKS) return; world.blocks[key] = t; }
+    else { if (world.blocks[key] === undefined) return; delete world.blocks[key]; }
+    dirty = true; others(c, { t: 'blk', a: m.a ? 1 : 0, k: m.k, b: t });
+  } else if (m.t === 'chat' && typeof m.msg === 'string') {
+    const now = Date.now(); if (now - c.chatT < 700) return; c.chatT = now;
+    const msg = m.msg.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 140); if (msg) { everyone({ t: 'chat', id: c.id, name: c.name, msg }); log(c.name + ': ' + msg); }
+  }
+}
+setInterval(() => everyone({ t: 'time', time: clock() }), 10000);
+setInterval(() => { for (const c of clients.values()) send(c, null, frame(9, Buffer.alloc(0))); }, 25000);
+function log(s) { console.log(new Date().toISOString().slice(0, 19).replace('T', ' ') + '  ' + s); }
+
+server.listen(PORT, '0.0.0.0', () => {
+  log('Dusty Gulch is open on port ' + PORT + '. ' + Object.keys(world.blocks).length + ' blocks in the Territory.');
+  const nets = require('os').networkInterfaces();
+  for (const n of Object.values(nets)) for (const a of n) if (a.family === 'IPv4' && !a.internal) log('  play at  http://' + a.address + ':' + PORT);
+});

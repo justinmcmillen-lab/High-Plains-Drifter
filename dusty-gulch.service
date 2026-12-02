@@ -1,0 +1,20 @@
+# Keeps the Dusty Gulch server running on Terminus, and starts it again after a reboot.
+# Install:  sudo cp dusty-gulch.service /etc/systemd/system/ && sudo systemctl enable --now dusty-gulch
+[Unit]
+Description=Dusty Gulch game server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=dusty-gulch
+WorkingDirectory=/opt/dusty-gulch
+Environment=PORT=8080
+Environment=WORLD_FILE=/var/lib/dusty-gulch/world.json
+ExecStart=/usr/bin/node /opt/dusty-gulch/server.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
