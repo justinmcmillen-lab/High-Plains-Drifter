@@ -87,6 +87,13 @@ Wild bison can be ridden too: walk up to one and press E. The Wildcat Hills pine
 
 ## Music
 
-The saloon's piano player, the professor, plays Erik Satie's *Gnossiennes* No. 1 and No. 2 (Paris, 1890), one after the other, over and over. The game plays them note by note on a synthesized piano, with no audio files. Inside the saloon you hear them from the piano itself. From the street they come muffled through the walls, and everywhere else they carry on quietly as background music. Press E at the piano to ask the professor for the other one. **M** turns the music on or off, and the game remembers your choice.
+The saloon's piano player, the professor, plays Satie and Chopin all day and all night, and the game plays every piece note by note on a synthesized piano, with no audio files. Inside the saloon you hear the music from the piano itself. From the street it comes muffled through the walls, and everywhere else in the Territory it carries on quietly as background music while you explore.
 
-The compositions are in the public domain. The notes come from the [Mutopia Project](https://www.mutopiaproject.org/) editions (CC BY-SA 4.0): No. 1 typeset by Knute Snortum from the 1913 Salabert edition, No. 2 by Frédéric Duperray from the 1913 Rouart, Lerolle edition.
+What he plays depends on the time of day:
+
+- **By day:** Satie's three *Gymnopédies*, and Chopin's Nocturnes Op. 9 No. 2, Op. 9 No. 3 and Op. 27 No. 2, Mazurkas Op. 6 No. 1 and Op. 33 No. 1, the Waltz in B minor (Op. 69 No. 2), and the Preludes in G, F and B-flat (Op. 28 Nos. 3, 23 and 21).
+- **By night:** Satie's three *Gnossiennes*, and Chopin's Preludes in E minor, C minor, A minor and F-sharp (Op. 28 Nos. 4, 20, 2 and 13) and Nocturnes Op. 9 No. 1 and Op. 72 No. 1.
+
+At dusk he finishes his phrase and changes to the night pieces, and at dawn he goes back to the day pieces. Pieces come in shuffled order, about an hour of music altogether. Press E at the piano to ask for another tune. **M** turns the music on or off, and the game remembers your choice.
+
+All of it is in the public domain. The notes come from [Mutopia Project](https://www.mutopiaproject.org/) editions under free licences: Gnossiennes No. 1 and 2 are written out in `index.html`, and the rest are in `music.js`, which lists every editor and licence.
