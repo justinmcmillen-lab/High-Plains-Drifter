@@ -87,6 +87,6 @@ Wild bison can be ridden too: walk up to one and press E. The Wildcat Hills pine
 
 ## Music
 
-The saloon's piano player, the professor, plays Erik Satie's *Gnossienne No. 1* (Paris, 1890), and the game plays it note by note on a synthesized piano, with no audio file. Inside the saloon you hear it from the piano itself. From the street it comes muffled through the walls, and everywhere else it carries on quietly as background music. Ask the professor (E at the piano) to start it again from the top. **M** turns the music on or off, and the game remembers your choice.
+The saloon's piano player, the professor, plays Erik Satie's *Gnossiennes* No. 1 and No. 2 (Paris, 1890), one after the other, over and over. The game plays them note by note on a synthesized piano, with no audio files. Inside the saloon you hear them from the piano itself. From the street they come muffled through the walls, and everywhere else they carry on quietly as background music. Press E at the piano to ask the professor for the other one. **M** turns the music on or off, and the game remembers your choice.
 
-The composition is in the public domain. The notes follow the 1913 Salabert edition as typeset by the [Mutopia Project](https://www.mutopiaproject.org/) (Knute Snortum, CC BY-SA 4.0).
+The compositions are in the public domain. The notes come from the [Mutopia Project](https://www.mutopiaproject.org/) editions (CC BY-SA 4.0): No. 1 typeset by Knute Snortum from the 1913 Salabert edition, No. 2 by Frédéric Duperray from the 1913 Rouart, Lerolle edition.
