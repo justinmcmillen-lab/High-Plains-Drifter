@@ -84,3 +84,9 @@ Press **J** (or **R** with a full gun) to inspect the gun in your hand: it turns
 East of the ranch is a rodeo arena with three mini games: the bison rodeo (stay on 8 seconds, lean against the bucks with A/D or the left stick), the barrel race (on horseback, cloverleaf round three barrels) and the tin-can shootout. Your best times are kept in the browser; on a server the scoreboard keeps the top ten per game in world.json and announces new records to everyone.
 
 Wild bison can be ridden too: walk up to one and press E. The Wildcat Hills pine forest is south-west of Gering.
+
+## Music
+
+The saloon's piano player, the professor, plays Erik Satie's *Gnossienne No. 1* (Paris, 1890), and the game plays it note by note on a synthesized piano, with no audio file. Inside the saloon you hear it from the piano itself. From the street it comes muffled through the walls, and everywhere else it carries on quietly as background music. Ask the professor (E at the piano) to start it again from the top. **M** turns the music on or off, and the game remembers your choice.
+
+The composition is in the public domain. The notes follow the 1913 Salabert edition as typeset by the [Mutopia Project](https://www.mutopiaproject.org/) (Knute Snortum, CC BY-SA 4.0).

@@ -174,6 +174,7 @@
       <li><b>T</b> — first / third person (wheel or − / + zooms)</li>
       <li><b>B</b> — pitch camp (out of town)</li>
       <li><b>P</b> — poncho on / off, once you find it</li>
+      <li><b>M</b> — music on / off (Satie's Gnossienne No. 1, from the saloon piano)</li>
       <li><b>Right-click / V</b> — fire left hand</li>
       <li><b>Right-click / Z</b> — raise rifle sights</li>
       <li><b>[</b> <b>]</b> — ladder sight range</li>
@@ -721,6 +722,9 @@ var doors=[];
 })();
 var patrons=[];
 var barkeep=person(0xf3ead2,0x2a2a2a,0x2a2a2a); barkeep.position.set(-22.6,0,9); barkeep.rotation.y=PI/2;
+var pianist=person(0xe8e0cc,0x1e1e24,0x1e1e24); pianist.position.set(-11,-0.27,17.05);   // "the professor", seated at the saloon piano
+(function(){ var pp=pianist.userData.p; pp.legL.rotation.x=pp.legR.rotation.x=-PI/2; pp.armL.rotation.x=pp.armR.rotation.x=-1.15; pp.armL.rotation.z=0.25; pp.armR.rotation.z=-0.25;
+  box(0.74,0.36,0.08,0x3a2a1a,0,1.3,0.22,pianist); })();   // and his waistcoat
 (function(){ var a=person(0x6a7f4a,0x4a3a2a,0x8a6a3a); a.position.set(-13.4,0,3.6); a.rotation.y=0.2; var b=person(0x9a4a3a,0x33303a,0x3a2a1a); b.position.set(-15.8,0,15.6); b.rotation.y=2.2; patrons=[a,b]; })();
 // trough + hitching
 box(2.6,0.7,1,0x6b4226,-6,0.35,22.6,null,true); box(2.3,0.06,0.7,0x4d86a8,-6,0.68,22.6); col(-7.3,-4.7,22.1,23.1,0.9);
@@ -773,6 +777,88 @@ var sfx={
   neigh:function(){ tone(900,0.5,'sawtooth',0.06,0,420); tone(700,0.3,'sawtooth',0.05,0.45,350); },
   piano:function(){ var n=[0,4,7,12,7,4, 5,9,12,17,12,9, 7,11,14,19,14,11, 12,7,4,0], t=0; for(var i=0;i<n.length;i++){ var f=261.63*Math.pow(2,n[i]/12); tone(f,0.3,'triangle',0.16,t); if(i%6===0) tone(f/2,0.5,'triangle',0.14,t); t+=(i%2?0.13:0.19); } return t; }
 };
+
+/* ---------- music: Erik Satie, Gnossienne No. 1 (Paris, 1890; public domain) ----------
+   The saloon's pianist plays it on a loop. Near the piano you hear it from the piano itself, from the left or right as you turn and
+   muffled through the walls from the street; everywhere else in the Territory it carries on quietly as background music.
+   Notes follow the 1913 Salabert edition as typeset by the Mutopia Project (Knute Snortum, CC BY-SA 4.0). Press M to turn it off. */
+var GN=(function(){
+  // Melody, one theme at a time: MIDI note numbers, ":beats" for anything but a quarter, "r" a rest, "g" a grace note before the next note.
+  var MEL={
+    1:'r 72:.5 75:.5 74 72 g72 71:2 g72 71:2 r 72:.5 75:.5 74 72 g76 77:2 g76 77:2 r 72:.5 75:.5 74 72 g72 71:2 g68 67:2 g65 67 g65 67:2.5 r:.5 g68 67 g67 65:7',
+    2:'g68 70:2 g68 67:2 g68 70:2 g68 67:2 g68 67 g67 65:7',
+    3:'r:.5 72:.5 74:.5 76:.5 77:.5 79:.5 83:.5 79:.5 77 g79 77:3 g79 77:2 g77 76:2 g73 72:2 g72 71:2 g68 67 g67 65:7',
+    4:'r 72:.5 75:.5 74 72 g72 71:4 r 72:.5 75:.5 74 72 g76 77:4'
+  };
+  // Left hand, one letter per bar: a bass note on the beat, then the chord on beats 2 and 4.
+  var CH={ F:[41,[56,60,65]], C:[48,[51,55,60]], B:[34,[53,58,61]] };
+  var LH={ 1:'FFFFFFCFF', 2:'BBFF', 3:'FFFFFF', 4:'FFFF' };
+  var FORM=[1,1,2,2,3,3,2,2,4,4,2,2,3,3,2,2];
+  var ev=[], beat=0;   // [beat, midi, beats, velocity, part]  part: 0 melody, 1 left hand
+  FORM.forEach(function(th,ti){
+    var b=beat, grace=null, loud=(th===2&&ti%2===0)?1.15:1;
+    MEL[th].split(' ').forEach(function(tk){
+      if(tk[0]==='g'){ grace=+tk.slice(1); return; }
+      var pr=tk.split(':'), d=pr.length>1?+pr[1]:1;
+      if(pr[0]!=='r'){ if(grace)ev.push([b-0.11,grace,0.1,0.55*loud,0]); ev.push([b,+pr[0],d,0.85*loud,0]); }
+      grace=null; b+=d; });
+    LH[th].split('').forEach(function(c,i){ var ch=CH[c], o=beat+i*4; ev.push([o,ch[0],4,0.62,1]);
+      ch[1].forEach(function(m){ ev.push([o+1,m,2,0.36,1]); ev.push([o+3,m,1,0.3,1]); }); });
+    beat=b; });
+  ev.sort(function(a,b){ return a[0]-b[0]; });
+  return { ev:ev, beats:beat, bpm:62, rest:7 };   // "Lent", then a breath before it comes round again
+})();
+var mus={ on:true, idx:0, start:-1, wave:null, out:null, bg:null, pos:null, lp:null, pan:null, master:null, armR:0, armL:0 };
+try{ if(localStorage.getItem('dg_music')==='off')mus.on=false; }catch(e){}
+function musInit(){
+  if(mus.out||!AC)return;
+  try{
+    var n=24, re=new Float32Array(n), im=new Float32Array(n);   // a struck string: strong low partials, the 7th hushed where the hammer hits
+    for(var h=1;h<n;h++) im[h]=Math.pow(h,-1.35)*(h%7===0?0.15:1)*(h===2?1.3:1);
+    mus.wave=AC.createPeriodicWave(re,im);
+    mus.master=AC.createGain(); mus.master.gain.value=mus.on?1:0; mus.master.connect(AC.destination);
+    mus.out=AC.createGain();
+    mus.bg=AC.createGain(); mus.bg.gain.value=0.3; mus.out.connect(mus.bg); mus.bg.connect(mus.master);
+    mus.pos=AC.createGain(); mus.pos.gain.value=0; mus.lp=AC.createBiquadFilter(); mus.lp.type='lowpass'; mus.lp.frequency.value=8000;
+    mus.out.connect(mus.pos); mus.pos.connect(mus.lp);
+    if(AC.createStereoPanner){ mus.pan=AC.createStereoPanner(); mus.lp.connect(mus.pan); mus.pan.connect(mus.master); } else mus.lp.connect(mus.master);
+  }catch(e){ mus.out=null; }
+}
+function pnote(t,midi,dur,vel){   // one piano note: two slightly detuned strings, a hammer knock, a bright attack that mellows as it rings
+  var f=440*Math.pow(2,(midi-69)/12), end=t+dur, stop=end+0.7, pk=vel*0.13;
+  var g=AC.createGain(), lp=AC.createBiquadFilter();
+  lp.type='lowpass'; lp.Q.value=0.4; lp.frequency.setValueAtTime(Math.min(9000,f*(3+9*vel)),t); lp.frequency.setTargetAtTime(Math.max(260,f*1.6),t+0.02,0.9);
+  g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(pk,t+0.005); g.gain.setTargetAtTime(pk*0.4,t+0.005,0.12);
+  g.gain.setTargetAtTime(0.0001,t+0.25,2.6*Math.pow(0.5,(midi-50)/16)); g.gain.setTargetAtTime(0.0001,end,0.12);
+  for(var k=0;k<2;k++){ var o=AC.createOscillator(); o.setPeriodicWave(mus.wave); o.frequency.value=f; o.detune.value=k?4.5:-3; o.connect(lp); o.start(t); o.stop(stop); }
+  lp.connect(g); g.connect(mus.out);
+  if(noiseBuf){ var s=AC.createBufferSource(), bp=AC.createBiquadFilter(), hg=AC.createGain(); s.buffer=noiseBuf; bp.type='bandpass'; bp.frequency.value=Math.min(4000,f*3); bp.Q.value=1.2;
+    hg.gain.setValueAtTime(vel*0.05,t); hg.gain.exponentialRampToValueAtTime(0.0001,t+0.03); s.connect(bp); bp.connect(hg); hg.connect(mus.out); s.start(t,R()*0.5,0.05); }
+}
+function musRestart(){ mus.idx=0; mus.start=AC?AC.currentTime+0.3:-1; }
+function musToggle(){ mus.on=!mus.on; try{ localStorage.setItem('dg_music',mus.on?'on':'off'); }catch(e){}
+  if(mus.master&&AC) mus.master.gain.setTargetAtTime(mus.on?1:0,AC.currentTime,0.25);
+  toast(mus.on?'Music on — Satie\'s Gnossienne No. 1 from the saloon piano.':'Music off. (M turns it back on.)',3); }
+function updateMusic(dt){
+  if(!AC||AC.state!=='running'||!started)return;
+  musInit(); if(!mus.out)return;
+  var now=AC.currentTime, spb=60/GN.bpm, E=GN.ev;
+  if(mus.start<0)mus.start=now+1;
+  if(mus.idx<E.length&&mus.start+E[mus.idx][0]*spb<now-0.05) mus.start=now+0.1-E[mus.idx][0]*spb;   // the tab slept: pick up where it left off
+  while(mus.idx<E.length){ var e=E[mus.idx], t=mus.start+e[0]*spb; if(t>now+0.35)break;
+    if(mus.on){ var v=e[3]*(0.94+R()*0.1); try{ pnote(Math.max(t,now),e[1],e[2]*spb*(e[4]?1:1.08),v); }catch(er){} }
+    if(e[4])mus.armL=0.35; else mus.armR=0.35; mus.idx++; }
+  if(mus.idx>=E.length&&now>mus.start+(GN.beats+GN.rest)*spb){ mus.idx=0; mus.start=now+0.3; }
+  // where you are: right at the piano it's in the room with you; out on the street it comes through the walls; far off it's background
+  var dx=-11-P.x, dz=17.9-P.z, d=Math.hypot(dx,dz), inside=P.x>-24.5&&P.x<-7.8&&P.z>2.5&&P.z<19.5&&P.y<3;
+  var near=inside?clamp(1.15-d/26,0.55,1):clamp(1-d/34,0,1)*0.55;
+  mus.pos.gain.setTargetAtTime(near*1.4,now,0.15); mus.bg.gain.setTargetAtTime(0.3*(1-Math.min(1,near*1.6)),now,0.3);
+  mus.lp.frequency.setTargetAtTime(inside?8000:900,now,0.2);
+  if(mus.pan&&d>0.5){ var rx=Math.cos(P.yaw), rz=-Math.sin(P.yaw); mus.pan.pan.setTargetAtTime(clamp((dx*rx+dz*rz)/d,-1,1)*0.7,now,0.1); }
+  // the pianist's hands
+  mus.armR=Math.max(0,mus.armR-dt); mus.armL=Math.max(0,mus.armL-dt);
+  if(pianist){ var pp=pianist.userData.p; pp.armR.rotation.x=-1.15+mus.armR*0.5; pp.armL.rotation.x=-1.15+mus.armL*0.5; pp.head.rotation.y=Math.sin(T*0.4)*0.12; }
+}
 
 /* ---------- player & gun ---------- */
 var P={gh:0,x:0,z:46,y:0,vy:0,vx:0,vz:0,yaw:0,head:0,pitch:0,eye:1.7};   // yaw = where you look and aim; head = where the body (or horse) is pointed
@@ -1815,7 +1901,7 @@ function updateUndead(dt){
 /* ---------- interaction ---------- */
 var things=[
   {x:-19.4,z:9,r:2.6,label:function(){return 'Belly up to the bar';},go:openBar},
-  {x:-11,z:17,r:2,label:function(){return pianoT<=0?'Play the piano':null;},go:function(){ pianoT=sfx.piano()+0.3; toast('You bang out a tune. Nobody throws anything.',3); }},
+  {x:-11,z:16,r:2.2,label:function(){return pianoT<=0?'Ask the professor to play it from the top':null;},go:function(){ pianoT=8; musRestart(); if(!mus.on)musToggle(); sfx.coin(); toast('"Satie. Gnossienne No. 1 — brand new out of Paris," says the professor, and starts again from the beginning. (M turns the music on or off.)',6); }},
   {x:-6.2,z:-10,r:2.8,label:function(){return 'Look over the gun rack';},go:openShop},
   {x:6.3,z:-28,r:2.8,label:function(){return isNight?'Sleep till dawn at the hotel — $2':'Rest at the hotel until nightfall';},go:function(){ if(isNight){ if(money<2){ sfx.bad(); toast('Clerk: "Two dollars a bed. No exceptions, not even tonight."'); return; } setMoney(-2); clearZombies(); dayTime=0.27; hp=100; drunk=0; toast('You bar the door and sleep like the dead. Morning.',4); } else { dayTime=0.765; toast('You doze on the porch till the light goes…',3); } }},
   {x:0,z:-94,r:4.5,label:function(){return lr.active?null:'Shoot the long-range match — 90 seconds'+(lr.best?' (record '+lr.best+')':'');},go:startLR},
@@ -3572,7 +3658,7 @@ document.addEventListener('keydown',function(e){ if(!started)return; var k=e.cod
   if(!e.repeat&&e.key&&e.key.length===1){ if(e.key.toLowerCase()==='c'){ tpSaved=tp; campSaved=campView; } typed=(typed+e.key.toLowerCase()).slice(-5); var isCheat=typed==='cheat'; if(isCheat)typed=''; }
   if(k==='Space'||k.indexOf('Arrow')===0)e.preventDefault();
   if(e.repeat)return;
-  pad.used=false; if(k==='KeyE')interact(); else if(k==='KeyR')reload(); else if(k==='KeyJ')inspect(); else if(k==='KeyN')toggleBuild(); else if(k==='Enter'&&mode==='play'&&NET.on)openChat(); else if(k==='KeyQ'&&buildOn&&mode==='play')bPick(1); else if(k==='KeyF')shoot(); else if(k==='KeyI')flipY(); else if(k==='KeyC'&&mode==='play')runK=!runK; else if(k==='KeyG')spinGun(); else if(k==='KeyH')toggleHolst(); else if(k==='KeyX')cycleLeft(); else if(k==='KeyV')shootLeft(); else if(k==='KeyZ')toggleAim(); else if(k==='KeyT')toggleTP(); else if(k==='KeyP'&&ponchoOwned){ setPoncho(!ponchoOn); toast(ponchoOn?'Poncho on.':'Poncho rolled up behind the saddle.',2); } else if(k==='Minus'||k==='NumpadSubtract')zoomTP(2); else if(k==='Equal'||k==='NumpadAdd')zoomTP(-2);
+  pad.used=false; if(k==='KeyM')musToggle(); else if(k==='KeyE')interact(); else if(k==='KeyR')reload(); else if(k==='KeyJ')inspect(); else if(k==='KeyN')toggleBuild(); else if(k==='Enter'&&mode==='play'&&NET.on)openChat(); else if(k==='KeyQ'&&buildOn&&mode==='play')bPick(1); else if(k==='KeyF')shoot(); else if(k==='KeyI')flipY(); else if(k==='KeyC'&&mode==='play')runK=!runK; else if(k==='KeyG')spinGun(); else if(k==='KeyH')toggleHolst(); else if(k==='KeyX')cycleLeft(); else if(k==='KeyV')shootLeft(); else if(k==='KeyZ')toggleAim(); else if(k==='KeyT')toggleTP(); else if(k==='KeyP'&&ponchoOwned){ setPoncho(!ponchoOn); toast(ponchoOn?'Poncho on.':'Poncho rolled up behind the saddle.',2); } else if(k==='Minus'||k==='NumpadSubtract')zoomTP(2); else if(k==='Equal'||k==='NumpadAdd')zoomTP(-2);
   else if(k==='BracketLeft')setZero(-1); else if(k==='BracketRight')setZero(1); else if(k==='KeyB')pitchCamp();
   else if(k==='KeyQ'&&mode==='play')cycleGun(1);
   else if(mode==='camp'&&/^(Digit|Numpad)[1-5]$/.test(k))campAct(+k.slice(-1)-1);
@@ -3871,7 +3957,7 @@ function frame(now){
     for(i=0;i<doors.length;i++){ var d=doors[i], near=Math.abs(P.z-10)<2&&Math.abs(P.x+8)<2.2, want2=near?(P.vx<0?-1:1)*1.25*d.dir*-1:0; d.a+=(want2-d.a)*Math.min(1,dt*6); d.g.rotation.y=d.a; }
     barkeep.rotation.y=Math.atan2(P.x-barkeep.position.x,P.z-barkeep.position.z);
     if(duel.state==='idle'&&duel.down<=0&&Math.hypot(P.x-bart.position.x,P.z-bart.position.z)<9) bart.rotation.y=Math.atan2(P.x-bart.position.x,P.z-bart.position.z);
-    if(pianoT>0)pianoT-=dt; if(troughCool>0)troughCool-=dt;
+    if(pianoT>0)pianoT-=dt; if(troughCool>0)troughCool-=dt; updateMusic(dt);
     updateSky(dt);
     // --- HUD
     findThing();
