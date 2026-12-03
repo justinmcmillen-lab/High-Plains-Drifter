@@ -4172,7 +4172,7 @@ try{ var fs0=localStorage.getItem('dg_form'); if(FORMS.indexOf(fs0)>=0)FORM=fs0;
 var axeSwing=0, bfSwipe=0, formCool=0, BFW={n:'Bigfoot',melee:true,dmg:120,cool:0.7};
 var BIRD={cy:0,cp:0,camHeld:false,air:false,v:0,lift:0,flapCool:0,ph:0,y:0,bank:0,lastYaw:0,flapT:0,windT:0};
 function hurtMul(){ return FORM==='bird'&&P.y-P.gh>1.5?0:FORM==='bigfoot'?0.5:1; }   // a hawk on the wing can't be reached; Bigfoot shrugs off half of it
-function formSpeed(run){ return FORM==='bigfoot'?(run?1.45:1.25):FORM==='bird'?(BIRD.air?0:0.45):1; }
+function formSpeed(run){ return FORM==='bigfoot'?(run?1.45:1.25):FORM==='bird'?(BIRD.air?0:(run?0.95:0.6)):1; }
 
 // --- Bigfoot, as you
 var bfAv=(function(){ var g=new THREE.Group(), p={}, fur=0x3a2a1e, fur2=0x2e2016, face=0x5a4636;
@@ -4212,47 +4212,97 @@ function setForm(f,quiet){ if(FORMS.indexOf(f)<0)return; if(f!=='man'){ setAim(f
 function cycleForm(){ if(!started||mode!=='play'||zmode||boat.on)return; if(FORM==='bird'&&BIRD.air&&P.y-P.gh>3){ toast('Land first.',2); return; } setForm(FORMS[(FORMS.indexOf(FORM)+1)%FORMS.length]); }
 function formAttack(){ if(formCool>0)return;
   if(FORM==='bigfoot'){ formCool=BFW.cool; bfSwipe=0.45; slash(BFW); tone(110,1.0,'sawtooth',0.12,0,70); noise(0.8,0.22,320,'lowpass'); tone(68,1.2,'square',0.05,0,52); }
-  else if(FORM==='bird'){ formCool=1.2; tone(2700,0.55,'sawtooth',0.045,0,1500); tone(3000,0.45,'triangle',0.035,0.06,1700); } }
+  else if(FORM==='bird'){ formCool=0.6; tone(2700,0.4,'sawtooth',0.04,0,1500); tone(3000,0.35,'triangle',0.03,0.05,1700); BIRD.strike=0.35;
+    if(birdHunt(0,true))return; talonStrike(); } }
+var BIRDW={n:'talons',melee:true,dmg:45,cool:0.6}, tRay=new THREE.Raycaster(), tO=new THREE.Vector3(), tD=new THREE.Vector3();
+function talonStrike(){ if(!rayList)rayList=blockers.concat(shootables);
+  tO.set(P.x,P.y+(BIRD.air?0.1:0.35),P.z); var dn=BIRD.air?Math.min(-0.45,P.pitch):-0.35;   // reaching forward and down
+  tD.set(-Math.sin(P.yaw)*Math.cos(dn),Math.sin(dn),-Math.cos(P.yaw)*Math.cos(dn)); tRay.set(tO,tD); tRay.far=3.2;
+  var hits=tRay.intersectObjects(rayList,false);
+  for(var i=0;i<hits.length;i++){ var o=hits[i].object, u=o.userData; if(u.skip&&u.skip())continue; if(!u.hit)break; FG=BIRDW; u.hit(hits[i].point); FG=null; noise(0.08,0.2,1800,'bandpass'); return true; }
+  noise(0.08,0.1,1200,'bandpass'); return false; }
 function flapSnd(){ noise(0.12,0.12,700,'bandpass'); noise(0.1,0.08,400,'lowpass',0.05); }
 
+// ---- what's under the hawk: the ground, blocks, treetops, and any roof, rock, cactus, fence, wagon or animal it can stand on
+var PERCH={all:[],near:[],allT:-1,nearT:0}, perchRay=new THREE.Raycaster(), pDown=new THREE.Vector3(0,-1,0), pO=new THREE.Vector3(), pN=new THREE.Vector3(), pDir=new THREE.Vector3();
+function perchSkip(o){ for(var q=o;q;q=q.parent){ if(q===skyG||q===camera||q===hawk||q===avatar||q===zAvatar||q===bfAv||q===wormFar.g||q===wormNear.g||q===carryM)return true; } return false; }
+function perchLists(){ var now=T;
+  if(now-PERCH.allT>10||PERCH.allT<0){ PERCH.allT=now; PERCH.all.length=0; var partSet=new Set(parts.map(function(q){ return q.m; }));
+    scene.traverse(function(o){ if(!o.isMesh||o.isInstancedMesh||!o.geometry||partSet.has(o))return; var pa=o.geometry.attributes.position; if(!pa||pa.count>20000)return;
+      if(o.material&&o.material.wireframe)return; if(perchSkip(o))return; if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere(); PERCH.all.push(o); }); }
+  if(now-PERCH.nearT>0.3){ PERCH.nearT=now; PERCH.near.length=0;
+    for(var i=0;i<PERCH.all.length;i++){ var o=PERCH.all[i], e=o.matrixWorld.elements, bs=o.geometry.boundingSphere, sc=Math.max(Math.hypot(e[0],e[1],e[2]),Math.hypot(e[8],e[9],e[10]),Math.hypot(e[4],e[5],e[6]));
+      var cx=e[12]+bs.center.x*sc, cz=e[14]+bs.center.z*sc; if(Math.hypot(cx-P.x,cz-P.z)>28+bs.radius*sc)continue;
+      var m=o.material; if(m&&(m.opacity===0||m.visible===false))continue;   // invisible hit-boxes and the like aren't something to stand on
+      var shown=true; for(var q=o;q;q=q.parent){ if(!q.visible){ shown=false; break; } } if(shown)PERCH.near.push(o); } } }
+function treeTop(x,z,yTop){ if(!forest||z<830||x>-130)return -1e9; var best=-1e9, cx=Math.floor(x/10), cz=Math.floor(z/10);
+  for(var i=cx-1;i<=cx+1;i++)for(var k=cz-1;k<=cz+1;k++){ var L=forest.grid[i+','+k]; if(!L)continue;
+    for(var n=0;n<L.length;n++){ var t=L[n], d=Math.hypot(x-t[0],z-t[1]); if(d>1.3)continue; var td=treeData(t[3]); if(!td||!td.t)continue;
+      var top=td.t[1]+(td.pine?15.9:5.2)*td.t[3]; if(top<=yTop+0.6&&top>best)best=top; } }
+  return best; }
+var SURF={y:0,obj:null,water:false};
+function surfaceBelow(x,yTop,z){ var y=Math.max(groundH(x,z),blockFloor(x,z,yTop,0.2)); SURF.obj=null; SURF.water=waterDepth(x,z)>0.2; if(SURF.water)y=Math.max(y,WL+0.25);
+  var tt=treeTop(x,z,yTop); if(tt>y){ y=tt; SURF.water=false; }
+  pO.set(x,yTop,z); perchRay.set(pO,pDown); perchRay.far=Math.max(0.1,yTop-y+0.05);
+  var hits=perchRay.intersectObjects(PERCH.near,false); if(hits.length&&hits[0].point.y>y){ y=hits[0].point.y; SURF.obj=hits[0].object; SURF.water=false; }
+  SURF.y=y; return SURF; }
+function bumpAhead(dist){   // a wall, rock face, trunk or anything else straight ahead
+  if(dist<0.05)return null; pDir.set(-Math.sin(P.yaw)*Math.cos(P.pitch),Math.sin(P.pitch),-Math.cos(P.yaw)*Math.cos(P.pitch)); pO.set(P.x,BIRD.y+0.2,P.z);
+  perchRay.set(pO,pDir); perchRay.far=dist; var h=perchRay.intersectObjects(PERCH.near,false); return h.length?h[0]:null; }
+
 // the hawk's flight, run in the movement step in place of walking
-function birdFly(dt,can){ var B=BIRD;
+function birdFly(dt,can){ var B=BIRD; perchLists();
   if(B.flapCool>0)B.flapCool-=dt; if(B.flapT>0)B.flapT-=dt;
   var flap=can&&keys.Space, boost=can&&pad.used&&pad.jump;   // keyboard: Space flaps. Controller: X is the throttle
-  if(!B.air){ B.y=P.y; if((flap||boost)&&B.flapCool<=0&&mode==='play'){ B.air=true; B.v=7; B.lift=8; B.y=P.y+0.5; B.flapCool=0.25; B.flapT=0.5; flapSnd(); } return; }
+  if(!B.air){
+    // standing or walking: on the ground, a roof, a rock, a treetop, a cactus, or riding an animal's back
+    if(B.perch&&B.perch.parent){ B.perch.localToWorld(pN.copy(B.pLocal)); P.x+=pN.x-B.pWorld.x; P.z+=pN.z-B.pWorld.z; }   // it moved: you ride along
+    var sf=surfaceBelow(P.x,(B.lastY==null?P.y:B.lastY)+0.9,P.z);
+    if(B.lastY!=null&&sf.y<B.lastY-0.7){ B.air=true; B.y=B.lastY; B.v=Math.max(6,Math.hypot(P.vx,P.vz)); B.perch=null; }   // walked off the edge: spread your wings
+    else { P.y=sf.y; P.vy=0; P.gh=sf.y; B.lastY=P.y; B.y=P.y;
+      B.perch=sf.obj; if(sf.obj){ B.pWorld=new THREE.Vector3(P.x,P.y,P.z); B.pLocal=sf.obj.worldToLocal(B.pWorld.clone()); } }
+    if((flap||boost)&&B.flapCool<=0&&mode==='play'&&!B.air){ B.air=true; B.v=7; B.lift=8; B.y=P.y+0.5; B.flapCool=0.25; B.flapT=0.5; B.perch=null; flapSnd(); }
+    if(!B.air)return; }
+  B.lastY=null;
   var cp=Math.cos(P.pitch), fx=-Math.sin(P.yaw)*cp, fy=Math.sin(P.pitch), fz=-Math.cos(P.yaw)*cp;
   if(can&&pad.used){ P.pitch=clamp(P.pitch+pad.ly*dt*1.4,-1.25,1.05); P.head=P.yaw; }   // left stick: pull down to climb, push up to dive
   var dive=can&&(keys.ShiftLeft||keys.ShiftRight), fwd=can&&(keys.KeyW||keys.ArrowUp||boost), back=can&&(keys.KeyS||keys.ArrowDown||(pad.used&&pad.run));
-  var tgt=dive?58:fwd?36:back?6:16;
-  B.v+=(tgt-B.v)*Math.min(1,dt*(dive||fwd?0.9:0.7)); B.v-=fy*(fy>0?6:12)*dt; B.v=clamp(B.v,3,64);   // climbing costs a little speed; diving gains a lot
+  var tgt=dive?58:fwd?36:back?4:16;
+  B.v+=(tgt-B.v)*Math.min(1,dt*(dive||fwd?0.9:back?1.6:0.7)); B.v-=fy*(fy>0?6:12)*dt; B.v=clamp(B.v,1.5,64);   // climbing costs a little speed; diving gains a lot
   if(flap&&B.flapCool<=0){ B.lift=Math.min(B.lift+5.5,10); B.flapCool=0.3; B.flapT=0.45; flapSnd(); }
   if(boost&&B.flapCool<=0){ B.flapCool=0.32; B.flapT=0.45; flapSnd(); }   // the throttle beats the wings
   B.lift*=Math.exp(-2.2*dt);
   var sink=clamp(1-B.v/10,0,1)*2.5+0.35;   // a glide holds its height well; only a slow one drops
   var turn=(can&&keys.KeyA?1:0)-(can&&keys.KeyD?1:0)-(can&&pad.used?pad.lx*1.25:0); P.yaw+=turn*dt*1.6;
-  P.x+=fx*B.v*dt; P.z+=fz*B.v*dt; B.y+=(fy*B.v+B.lift-sink)*dt; B.y=Math.min(B.y,340);
+  // don't fly through things: a wall, a cliff, a trunk straight ahead stops you short
+  var step=B.v*dt, hit=bumpAhead(step+0.6);
+  if(hit){ pN.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+    if(pN.y>0.55){ B.y=Math.max(B.y,hit.point.y+0.3); }   // a top surface coming up: rise onto it
+    else { step=Math.max(0,hit.distance-0.6); if(B.v>14){ noise(0.12,0.2,500,'lowpass'); kickOff-=0.03; } B.v=Math.min(B.v,5); } }
+  P.x+=fx/Math.max(cp,1e-3)*cp*step; P.z+=fz/Math.max(cp,1e-3)*cp*step; B.y+=(fy*B.v+B.lift-sink)*dt; B.y=Math.min(B.y,340);
   P.x=clamp(P.x,-680,P.z>SOUTH0?700:620); P.z=clamp(P.z,-420,1380);
-  var gh=Math.max(groundH(P.x,P.z),blockFloor(P.x,P.z,B.y,0.3)), wet=waterDepth(P.x,P.z)>0.2; if(wet)gh=Math.max(gh,WL+0.5);
-  if(B.y<gh+0.3){ if(!wet&&B.v<12){ B.air=false; B.y=gh; B.v=0; noise(0.06,0.1,800); } else { B.y=gh+0.3; if(fy<0)P.pitch*=0.9; } }   // slow, it lands; fast, it skims the ground (for hunting)
-  if(B.air&&B.y-gh<9){ resolve(P,0.35,B.y-gh); blockPush(P,0.35,B.y); }   // low over town, the walls still stop you
+  var sf2=surfaceBelow(P.x,B.y+0.5,P.z), gh=sf2.y;
+  if(B.y<gh+(B.v<8&&!sf2.water?1.1:0.3)){ if(!sf2.water&&B.v<12){ B.air=false; B.y=gh; B.v=0; B.lastY=gh; B.perch=sf2.obj; if(sf2.obj){ B.pWorld=new THREE.Vector3(P.x,gh,P.z); B.pLocal=sf2.obj.worldToLocal(B.pWorld.clone()); } noise(0.06,0.1,800); flapSnd(); }   // slow: it lands, on whatever is there
+    else { B.y=gh+0.3; if(fy<0)P.pitch*=0.9; } }   // fast: it skims (for hunting)
   P.y=B.y; P.vy=0; P.vx=P.vz=0; P.gh=gh;
   B.windT-=dt; if(B.windT<=0){ B.windT=0.25; if(B.v>18)noise(0.32,clamp((B.v-18)/30,0,0.07),300+B.v*18,'bandpass'); } }
 
 var fv=new THREE.Vector3(), CATCH={n:0,carry:null,carryT:0,told:false};
 var carryM=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.16,0.4),new THREE.MeshLambertMaterial({color:0xa89878})); carryM.visible=false; scene.add(carryM);
-function birdHunt(dt){ if(CATCH.carryT>0){ CATCH.carryT-=dt; carryM.visible=hawk.visible&&CATCH.carryT>0; carryM.position.set(P.x,P.y-0.1,P.z); carryM.rotation.y=P.yaw; }
-  if(FORM!=='bird'||!BIRD.air||mode!=='play')return;
+function birdHunt(dt,strike){ if(CATCH.carryT>0&&dt){ CATCH.carryT-=dt; carryM.visible=hawk.visible&&CATCH.carryT>0; carryM.position.set(P.x,P.y-0.1,P.z); carryM.rotation.y=P.yaw; }
+  if(FORM!=='bird'||mode!=='play')return false; if(!BIRD.air&&!strike)return false; var R0=strike?1.2:0;
   if(!CATCH.told&&BIRD.v>10){ CATCH.told=true; setTimeout(function(){ toast('Hunt: swoop low and fast over a jackrabbit, a lizard or a rattlesnake and you\'ll snatch it up.',6); },4000); }
-  var alt=P.y-P.gh; if(alt>2.6)return;
+  var alt=P.y-groundH(P.x,P.z); if(alt>(strike?4:2.6))return false;
   function got(name,col,heal,extra){ CATCH.n++; hp=Math.min(100,hp+heal); carryM.material.color.setHex(col); CATCH.carryT=6; tone(1400,0.08,'square',0.05); noise(0.08,0.2,1500,'bandpass');
-    toast('Got '+name+'! The talons close and you lift away with it. '+CATCH.n+' caught.'+(heal&&hp<100?' It feeds you.':''),3.5); if(extra)extra(); }
+    toast('Got '+name+'! The talons close'+(BIRD.air?' and you lift away with it':' on it')+'. '+CATCH.n+' caught.'+(heal&&hp<100?' It feeds you.':''),3.5); if(extra)extra(); return true; }
   for(var i=0;i<critters.length;i++){ var c=critters[i]; if(!c.alive||(c.kind!=='rabbit'&&c.kind!=='jackalope'))continue;
-    if(Math.hypot(c.x-P.x,c.z-P.z)<2.3){ c.alive=false; c.fall=0; c.g.visible=false; c.respawn=c.kind==='jackalope'?600:rnd(28,55); hunted++;
-      got(c.kind==='jackalope'?'the jackalope':'a jackrabbit',c.kind==='jackalope'?0xb09a70:0xa89878,20,c.kind==='jackalope'?function(){ setTimeout(function(){ egg('jackalope','A jackalope, taken on the wing. Antlers and all.'); },2500); }:null); return; } }
+    if(Math.hypot(c.x-P.x,c.z-P.z)<2.3+R0){ c.alive=false; c.fall=0; c.g.visible=false; c.respawn=c.kind==='jackalope'?600:rnd(28,55); hunted++;
+      got(c.kind==='jackalope'?'the jackalope':'a jackrabbit',c.kind==='jackalope'?0xb09a70:0xa89878,20,c.kind==='jackalope'?function(){ setTimeout(function(){ egg('jackalope','A jackalope, taken on the wing. Antlers and all.'); },2500); }:null); return true; } }
   for(i=0;i<snakes.length;i++){ var sn=snakes[i]; if(!sn.alive)continue;
-    if(Math.hypot(sn.x-P.x,sn.z-P.z)<2.0){ sn.alive=false; sn.dead=0; sn.respawn=rnd(50,90); sn.g.visible=false; snakeKills++; got('a rattlesnake',0xb59a62,15); return; } }
+    if(Math.hypot(sn.x-P.x,sn.z-P.z)<2.0+R0){ sn.alive=false; sn.dead=0; sn.respawn=rnd(50,90); sn.g.visible=false; snakeKills++; return got('a rattlesnake',0xb59a62,15); } }
   for(i=0;i<lizards.length;i++){ var L=lizards[i]; if(!L.g.visible||L.gone>0)continue;
-    if(Math.hypot(L.x-P.x,L.z-P.z)<1.8){ L.gone=rnd(40,80); L.g.visible=false; got('a lizard',0x8a8a52,8); return; } } }
+    if(Math.hypot(L.x-P.x,L.z-P.z)<1.8+R0){ L.gone=rnd(40,80); L.g.visible=false; return got('a lizard',0x8a8a52,8); } }
+  return false; }
 function updateForms(dt,spd,run){
   if(formCool>0)formCool-=dt; if(axeSwing>0)axeSwing-=dt; if(bfSwipe>0)bfSwipe-=dt; birdHunt(dt);
   var man=FORM==='man', show=tpNow&&!zmode&&mode!=='passout';
@@ -4277,7 +4327,8 @@ function updateForms(dt,spd,run){
       hp2.wL.rotation.set(0,0,-a); hp2.wR.rotation.set(0,0,a); hp2.oL.rotation.set(0,0,-a2); hp2.oR.rotation.set(0,0,a2); hp2.wL.scale.x=hp2.wR.scale.x=1;
       hawk.rotation.x=clamp(P.pitch,-1.1,0.8); hawk.rotation.z=B.bank; hp2.legs.visible=false; hp2.tail.rotation.x=0; }
     else { hp2.wL.rotation.set(0,1.3,-0.2); hp2.wR.rotation.set(0,-1.3,0.2); hp2.oL.rotation.set(0,0.25,0); hp2.oR.rotation.set(0,-0.25,0);   // wings folded back along its body
-      hawk.rotation.x=0.55; hawk.rotation.z=0; hp2.legs.visible=true; hp2.tail.rotation.x=-0.4; } }
+      var mv=Math.min(1,spd/2), hop=Math.abs(Math.sin(T*(run?13:9)))*0.16*mv; hawk.position.y+=hop; hawk.rotation.x=0.55-mv*0.25; hawk.rotation.z=0; hp2.legs.visible=true; hp2.tail.rotation.x=-0.4+hop;
+      if(BIRD.strike>0){ BIRD.strike-=dt; var st=Math.sin((1-BIRD.strike/0.35)*PI); hawk.rotation.x-=st*0.9; hp2.wL.rotation.z=-st*1.1; hp2.wR.rotation.z=st*1.1; } } }
 }
 // the start screen: who rides in
 (function(){ var go=$('go'); if(!go)return; var row=document.createElement('div'); row.id='formRow';
@@ -4453,7 +4504,7 @@ function netWoods(m){ if(m.t==='welcome'){ (m.chopped||[]).forEach(hideTree); (m
    under the sand. Stay out there and it takes you. Get back inside in time and it surfaces behind you.
    A hawk flying high enough is out of its reach.
    ====================================================================================================== */
-var WORM_EDGE={x0:-605,x1n:555,x1s:635,z0:-345,z1:1305};   // inside this is safe; between here and the world's edge is the outer range
+var WORM_EDGE={x0:-615,x1n:555,x1s:635,z0:-345,z1:1348};   // the far side of the Wildcat Hills forest stays safe   // inside this is safe; between here and the world's edge is the outer range
 function wormDanger(){ var x1=P.z>SOUTH0?WORM_EDGE.x1s:WORM_EDGE.x1n;
   return Math.max(WORM_EDGE.x0-P.x,P.x-x1,WORM_EDGE.z0-P.z,P.z-WORM_EDGE.z1,0); }   // how far out past the line you are, in metres
 function makeWorm(R0,N){   // a ringed, segmented body, sandy ochre with rust plates, a round maw ringed with hooked teeth
@@ -4536,7 +4587,7 @@ function frame(now){
     if(il>1){ ix/=il; iz/=il; } ix*=top; iz*=top;
     if(drunk>2&&il>0){ var st=Math.sin(T*1.7)*(drunk-2)*0.22; ix+=rx*st*top*0.5; iz+=rz*st*top*0.5; }
     var acc=1-Math.exp(-(boat.on?0.9:mount?2.0:11)*dt); P.vx+=(ix-P.vx)*acc; P.vz+=(iz-P.vz)*acc;
-    var ox0=P.x, oz0=P.z, nst=Math.max(1,Math.ceil(Math.hypot(P.vx,P.vz)*dt/0.3)); for(var si2=0;si2<nst;si2++){ P.x+=P.vx*dt/nst; P.z+=P.vz*dt/nst; resolve(P,mount?0.7:0.5,P.y-P.gh); blockPush(P,mount?0.7:0.5,P.y); }   // small steps so a fast horse can't pass through a thin fence
+    var ox0=P.x, oz0=P.z, nst=Math.max(1,Math.ceil(Math.hypot(P.vx,P.vz)*dt/0.3)); for(var si2=0;si2<nst;si2++){ P.x+=P.vx*dt/nst; P.z+=P.vz*dt/nst; if(!(FORM==='bird'&&(BIRD.air||P.y-groundH(P.x,P.z)>0.8))){ resolve(P,mount?0.7:0.5,P.y-P.gh); blockPush(P,mount?0.7:0.5,P.y); } }   // small steps so a fast horse can't pass through a thin fence
     P.x=clamp(P.x,-680,P.z>SOUTH0?700:620); P.z=clamp(P.z,-420,1380);
     if(boat.on){ if(waterDepth(P.x,P.z)<0.45){ P.x=ox0; P.z=oz0; P.vx*=-0.2; P.vz*=-0.2; if(beachCool<=0){ beachCool=3; noise(0.2,0.2,400); toast('The bow grinds on the bottom. Press E to step ashore.',3); } } }
     else if(waterDepth(P.x,P.z)>(mount?2.4:1.2)){ P.x=ox0; P.z=oz0; P.vx*=0.2; P.vz*=0.2; if(deepCool<=0){ deepCool=6; toast(mount?'Too deep even for the horse out here.':'Too deep to wade. Cross on the bridge, ride a horse through, or take the rowboat at the Gering dock.',4.5); } }
@@ -4557,7 +4608,7 @@ function frame(now){
     else if(boat.on){ bob=0; }
     else { bob=spd>0.5&&onG?Math.sin(T*(run?14:9))*(run?0.06:0.035):0;
       if(spd>1&&onG){ stepT-=dt*spd; if(stepT<=0){ stepT=run?3.4:2.6; noise(0.045,run?0.13:0.07,run?700:500);
-        spurFoot=!spurFoot; spurChink(run,spurFoot); if(waterDepth(P.x,P.z)>0.08)noise(0.14,0.1,900,'bandpass'); } } }
+        spurFoot=!spurFoot; if(FORM==='man')spurChink(run,spurFoot); else if(FORM==='bigfoot')tone(52,0.14,'sine',0.2); if(waterDepth(P.x,P.z)>0.08)noise(0.14,0.1,900,'bandpass'); } } }
     // --- drunk
     if(mode!=='menu')drunk=Math.max(0,drunk-dt*0.035);
     var dk=drunk, sy=Math.sin(T*0.9)*dk*0.012+Math.sin(T*2.3)*dk*0.004, sp2=Math.cos(T*1.1)*dk*0.009, roll=Math.sin(T*0.7)*dk*0.018;
