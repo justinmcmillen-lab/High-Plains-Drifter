@@ -173,6 +173,8 @@
       <li><b>X</b> — second weapon in left hand</li>
       <li><b>T</b> — first / third person (wheel or − / + zooms)</li>
       <li><b>B</b> — pitch camp (out of town)</li>
+      <li><b>E</b> at a pine or cedar in the Wildcat Hills — chop it down for logs · <b>L</b> — stake out a log cabin, then E at the site to raise it</li>
+      <li><b>K</b> — change form: cowboy, Bigfoot or a hawk (hawk: Space flap, W faster, S slower, Shift dive, A / D turn)</li>
       <li><b>P</b> — poncho on / off, once you find it</li>
       <li><b>M</b> — music on / off (Satie and Chopin from the saloon piano, lighter by day and darker by night)</li>
       <li><b>Right-click / V</b> — fire left hand</li>
@@ -1373,7 +1375,7 @@ GUNS.forEach(function(d,i){ var m=d.build(); d.m=m; d.model=m.g; d.cylG=m.cyl; d
 var gi=0, G=GUNS[0], fireCool=0, kickOff=0, swapT=0;
 muzzle.position.fromArray(G.muzzle); flash.position.fromArray(G.muzzle); gun.position.fromArray(G.pos);
 spinG.position.fromArray(G.pivot); inner.position.set(-G.pivot[0],-G.pivot[1],-G.pivot[2]);
-function equip(i){ var d=GUNS[i]; if(!d||!d.owned||i===gi||zmode)return; endInspect(); if(i===li)setLeft(-1); setAim(false); G.ammo=ammo; reloading=0; RL=null; syncCh(G); G.spin=Math.round(G.spin/(PI/3))*(PI/3); G.model.visible=false; gi=i; G=d; G.model.visible=true; ammo=G.ammo;
+function equip(i){ if(FORM!=='man')return; var d=GUNS[i]; if(!d||!d.owned||i===gi||zmode)return; endInspect(); if(i===li)setLeft(-1); setAim(false); G.ammo=ammo; reloading=0; RL=null; syncCh(G); G.spin=Math.round(G.spin/(PI/3))*(PI/3); G.model.visible=false; gi=i; G=d; G.model.visible=true; ammo=G.ammo;
   muzzle.position.fromArray(G.muzzle); flash.position.fromArray(G.muzzle); flash.scale.setScalar(G.vol*1.2); swapT=0.35; setAmmo(); setPivot(); updName(); updSight(); setAvGun(); sfx.click(); if(G.long&&L){ setLeft(-1); toast('The '+G.n+' takes both hands.',2.5); } }
 /* ---- left hand: dual wielding ---- */
 var gunL=new THREE.Group(); camera.add(gunL); var muzzleL=new THREE.Object3D(); gunL.add(muzzleL);
@@ -1387,7 +1389,7 @@ function dots(d,a){ var s=''; for(var i=0;i<d.cap;i++)s+=i<a?'•':'◦'; return
 function updLeft(){ $('leftAmmo').textContent=L?('Left: '+L.n+(L.melee?'':'  '+(lReload>0?'reloading':dots(L,L.ammo))+' +'+(infAmmo?'\u221e':L.res))):''; }
 function setLeft(i){ if(L){ inner.add(L.model); L.model.visible=false; lReload=0; }
   li=i; L=i>=0?GUNS[i]:null; if(L){ innerL.add(L.model); var lp=L.pivot; spinGL.position.fromArray(lp); innerL.position.set(-lp[0],-lp[1],-lp[2]); spinGL.rotation.set(0,0,0); L.model.visible=true; muzzleL.position.fromArray(L.muzzle); flashL.position.fromArray(L.muzzle); lDip=1; sfx.click(); } setAvGun(); updLeft(); }
-function cycleLeft(){ if(mode!=='play'||zmode)return; if(G.long){ toast('The '+G.n+' takes both hands.',2.5); return; }
+function cycleLeft(){ if(FORM!=='man')return; if(mode!=='play'||zmode)return; if(G.long){ toast('The '+G.n+' takes both hands.',2.5); return; }
   for(var k=li+1;k<GUNS.length;k++){ var d=GUNS[k]; if(d.owned&&!d.long&&k!==gi){ setLeft(k); toast(d.n+' in your left hand. Right-click (or V) fires it; X changes it.',3.5); return; } }
   if(L){ setLeft(-1); toast('Left hand empty.',1.5); } else toast('You need a second one-handed weapon for your left hand — buy one, or take one off a dead man.',4); }
 function countCh(d,n){ if(d.m.ch)d.m.ch.forEach(function(c,i){ c.loaded=i<n; }); }
@@ -1405,13 +1407,13 @@ function setAim(v){ if(v===aim)return; if(v&&(!G.sights||mode!=='play'||zmode))r
   if(v){ if(reloading>0||spinT>0)return; if(holst)setHolst(false); }
   aim=v; updSight();
   if(v&&!aimTold){ aimTold=true; toast('Sights up. [ and ] set the ladder for 100–400 yards; hold Shift (or L3/○) to steady your breath.',6); } }
-function toggleAim(){ setAim(!aim); }
+function toggleAim(){ if(FORM!=='man')return; setAim(!aim); }
 /* ---- holster, draw and gun-spinning ---- */
 var holst=false, holstP=0, fireQ=false, spinT=0, spinDur=1, spinTurns=2, spinTick=0, holsterAfter=false, spunOnce=false;
 function setPivot(){ var p=G.pivot; spinG.position.fromArray(p); inner.position.set(-p[0],-p[1],-p[2]); spinG.rotation.x=0; }
 function updName(){ $('gunName').textContent=G.n+' · '+G.cal.split(' ')[0].replace(',','')+(holst?(G.melee?' (sheathed)':G.long?' (slung)':' (holstered)'):''); }
 function setHolst(v){ if(v===holst)return; if(v&&reloading>0)return; if(v)setAim(false); holst=v; if(!v)fireQ=false; noise(0.09,0.13,v?650:1100); if(!v)tone(900,0.02,'square',0.04,0.05); updName(); }
-function toggleHolst(){ if(mode!=='play'||zmode)return; if(spinT>0){ holsterAfter=true; return; } setHolst(!holst); }
+function toggleHolst(){ if(FORM!=='man')return; if(mode!=='play'||zmode)return; if(spinT>0){ holsterAfter=true; return; } setHolst(!holst); }
 var TRICKS=[
   {n:'twirl',           dur:0.40,turns:1,dir:-1,ax:'x',arc:0},
   {n:'reverse twirl',   dur:0.40,turns:1,dir: 1,ax:'x',arc:0},
@@ -1433,7 +1435,7 @@ function startTrick(ti,thenHolster){ var tk=TRICKS[ti];
   trickName=tk.n; trickAx=tk.ax; trickDir=tk.dir; trickArc=tk.arc;
   spinTurns=tk.turns; spinDur=tk.dur*(G.melee?0.85:1)*(G.lever?1.25:1); spinT=spinDur; spinTick=0; holsterAfter=!!thenHolster;
   noise(0.06,0.05,850); }
-function spinGun(turns,thenHolster){
+function spinGun(turns,thenHolster){ if(FORM!=='man')return;
   if(mode!=='play'||zmode||reloading>0||swapT>0||holst||holstP>0.05)return;
   if(G.shotgun||G.long){ toast(G.shotgun?'Too much scattergun to twirl.':'That is a two-handed gun, not a trick gun.',2); return; }
   if(spinT>0){ if(thenHolster)holsterAfter=true; else trickQ=Math.min(4,trickQ+1); return; }
@@ -1446,7 +1448,7 @@ function endTrick(){
   if(trickQ>0){ trickQ--; combo++; comboT=1.7; startTrick(pickTrick(),false); return; }
   if(combo>=3)toast(['Three','Four','Five','Six','Seven','Eight','Nine'][Math.min(6,combo-3)]+'-trick flourish — '+trickName+' to finish.',3);
   if(holsterAfter){ holsterAfter=false; setHolst(true); } }
-function cycleGun(dir){ for(var k=1;k<=GUNS.length;k++){ var j=((gi+dir*k)%GUNS.length+GUNS.length)%GUNS.length; if(GUNS[j].owned&&j!==li){ equip(j); return; } } }
+function cycleGun(dir){ if(FORM!=='man')return; for(var k=1;k<=GUNS.length;k++){ var j=((gi+dir*k)%GUNS.length+GUNS.length)%GUNS.length; if(GUNS[j].owned&&j!==li){ equip(j); return; } } }
 var smokes=[], smI=0; (function(){ var sg=new THREE.SphereGeometry(0.12,7,5); for(var i=0;i<36;i++){ var m=new THREE.Mesh(sg,new THREE.MeshBasicMaterial({color:0xddd8cc,transparent:true,opacity:0,depthWrite:false})); m.visible=false; scene.add(m); smokes.push({m:m,v:new THREE.Vector3(),life:0,max:1}); } })();
 function puff(pos,dir,n){ for(var i=0;i<n;i++){ var p=smokes[smI=(smI+1)%smokes.length]; p.m.position.copy(pos); p.v.copy(dir).multiplyScalar(rnd(0.6,3.2)); p.v.x+=rnd(-0.4,0.4)+0.5; p.v.y+=rnd(0,0.6); p.v.z+=rnd(-0.4,0.4); p.max=p.life=rnd(1.2,2.4); p.m.visible=true; p.m.scale.setScalar(0.6); } }
 var vR=new THREE.Vector3(), vU=new THREE.Vector3(), vF=new THREE.Vector3();
@@ -1455,7 +1457,7 @@ var flask=new THREE.Group(), stream; (function(){ tube(0.006,0.04,M.brass,0,0,-0
   box(0.012,0.006,0.012,M.brass,0,0.009,-0.036,flask); stream=tube(0.003,0.022,M.dark,0,0,0.01,flask,5); flask.visible=false; })();
 var paper=tube(0.009,0.032,new THREE.MeshLambertMaterial({color:0xd9c79a}),0,0,0,flask,8); paper.visible=false;   // combustible paper cartridge
 var inspT=0, inspP=0, inspT0=0, qA=new THREE.Quaternion(), qB=new THREE.Quaternion(), eA=new THREE.Euler(), eB=new THREE.Euler(), RPH=[0.02,-0.14,-0.42,0.48], RPL=[-0.06,-0.12,-0.6,0.28], IPH=[0.0,0.0,-0.4], IPL=[-0.02,0.0,-0.68];
-function inspect(){ if(mode!=='play'||zmode||reloading>0||spinT>0||aim)return; if(inspT>0){ endInspect(); return; } if(holst)setHolst(false); inspT=16; inspT0=T; var d=G;
+function inspect(){ if(FORM!=='man')return; if(mode!=='play'||zmode||reloading>0||spinT>0||aim)return; if(inspT>0){ endInspect(); return; } if(holst)setHolst(false); inspT=16; inspT0=T; var d=G;
   var el=$('insp'); el.innerHTML='<b>'+d.n+'</b><i>'+d.year+' \u00b7 '+d.cal+(d.melee?'':' \u00b7 '+d.cap+(d.cap>1?' shots':' shot'))+'</i><p>'+d.desc+'</p>'+(d.hist?'<p class="h">'+d.hist+'</p>':'')+'<small>'+(pad.used?'\u25a1':'J or R')+' again to put it away</small>'; el.style.display='block'; noise(0.05,0.08,1400,'bandpass'); }
 function endInspect(){ inspT=0; var el=$('insp'); if(el)el.style.display='none'; }
 var RL=null, poseP=0, poseKind=1, CHG=-PI/6, RAM=-PI/2, CAPA=PI/6;
@@ -1603,7 +1605,7 @@ function setAmmo(){ if(G.melee){ $('bullets').textContent='blade'; return; } $('
 var toastT=0; function toast(t,d){ var e=$('toast'); e.textContent=t; e.style.opacity=1; toastT=d||3.5; }
 function banner(t){ var e=$('banner'); if(t){e.textContent=t;e.style.display='block';}else e.style.display='none'; }
 function noAmmo(d){ sfx.click(); toast('No more '+d.cal.split(' ')[0].replace(',','')+' for the '+d.n+'. The General Store sells it — or draw the knife (9).',3.5); }
-function reload(){ if(zmode||reloading>0||mode!=='play'||spinT>0)return; if(inspT>0){ endInspect(); return; }
+function reload(){ if(FORM!=='man')return; if(zmode||reloading>0||mode!=='play'||spinT>0)return; if(inspT>0){ endInspect(); return; }
   if(L)reloadLeft();
   if(G.melee||ammo>=G.cap){ if(lReload<=0)inspect(); return; }
   if(G.res<=0){ noAmmo(G); return; }
@@ -1671,6 +1673,7 @@ function shoot(){
   if(inspT>0)endInspect();
   if(buildOn)return;
   if(zmode){ bite(); return; }
+  if(FORM!=='man'){ formAttack(); return; }   // Bigfoot swipes, the hawk screams
   if(duel.state==='wait'){ duelFoul(); return; }
   if(holst||holstP>0.05){ if(holst)setHolst(false); fireQ=true; return; }   // quick draw: clear leather first, then fire
   if(reloading>0||fireCool>0||swapT>0||spinT>0)return;
@@ -1680,7 +1683,7 @@ function shoot(){
   fireRays(G,muzzle,L?1.5:1);
   if(ammo===0&&G.res>0)reload();
 }
-function shootLeft(){
+function shootLeft(){ if(FORM!=='man')return;
   if(!started||mode!=='play'||zmode||!L)return;
   if(duel.state==='wait'){ duelFoul(); return; }
   if(holst||holstP>0.05){ if(holst)setHolst(false); return; }
@@ -2021,12 +2024,12 @@ function updateSnakes(dt){
     var dx=P.x-sn.x, dz=P.z-sn.z, d=Math.hypot(dx,dz); sn.alert=d<9&&!zmode; if(sn.cool>0)sn.cool-=dt;
     if(sn.alert){ if(d<nd){ nd=d; near=sn; } var want=Math.atan2(dx,dz), df=((want-sn.g.rotation.y+PI)%(2*PI)+2*PI)%(2*PI)-PI; sn.g.rotation.y+=df*Math.min(1,dt*6);
       sn.rat.rotation.z=Math.sin(T*70)*0.35; sn.body.position.z+=(0-sn.body.position.z)*Math.min(1,dt*8);
-      if(d<2.3&&sn.cool<=0&&mode==='play'&&!mount&&P.y-P.gh<0.6){ sn.cool=3.2; sn.body.position.z=0.5; hp-=10; venom=4; sinceHit=0; noise(0.1,0.3,2500,'bandpass'); tone(200,0.15,'sawtooth',0.1,0,90);
+      if(d<2.3&&sn.cool<=0&&mode==='play'&&!mount&&P.y-P.gh<0.6){ sn.cool=3.2; sn.body.position.z=0.5; hp-=(10)*hurtMul(); venom=4; sinceHit=0; noise(0.1,0.3,2500,'bandpass'); tone(200,0.15,'sawtooth',0.1,0,90);
         $('hurt').style.opacity=0.5; setTimeout(function(){$('hurt').style.opacity=0;},200);
         toast(snakeTold?'Snakebite!':'Rattlesnake! It bit you — the venom will burn for a few seconds. Listen for the rattle and shoot them first.',snakeTold?1.8:5); snakeTold=true; } }
     else sn.rat.rotation.z=0; }
   if(near){ rattleT-=dt; if(rattleT<=0){ rattleT=0.075; noise(0.05,clamp(0.13-nd*0.012,0.015,0.13),6500,'highpass'); } }
-  if(venom>0&&mode==='play'&&!zmode){ venom-=dt; hp-=2.5*dt; sinceHit=0; }
+  if(venom>0&&mode==='play'&&!zmode){ venom-=dt; hp-=(2.5*dt)*hurtMul(); sinceHit=0; }
   if(hp<=0&&!zmode&&mode==='play'){ hp=0; venom=0; knockedOut(); }
 }
 
@@ -2062,7 +2065,7 @@ function updateNight(dt){
       resolve(z,0.45); z.ph+=dt*z.sp*2.2; z.p.legL.rotation.x=Math.sin(z.ph)*0.45; z.p.legR.rotation.x=-Math.sin(z.ph)*0.45; z.p.armL.rotation.x=-1.45+Math.sin(z.ph*0.5)*0.12;
       z.g.position.set(z.x,groundH(z.x,z.z),z.z); z.g.rotation.set(0,Math.atan2(dx,dz),Math.sin(z.ph)*0.06);
       if(z.cool>0)z.cool-=dt;
-      if(!zmode&&d<1.5&&z.cool<=0&&mode!=='passout'&&P.y-P.gh<1.2){ z.cool=1.15; hp-=11; sinceHit=0; noise(0.12,0.3,300); tone(95,0.2,'sawtooth',0.12,0,60); $('hurt').style.opacity=0.45; setTimeout(function(){$('hurt').style.opacity=0;},180);
+      if(!zmode&&d<1.5&&z.cool<=0&&mode!=='passout'&&P.y-P.gh<1.2){ z.cool=1.15; hp-=(11)*hurtMul(); sinceHit=0; noise(0.12,0.3,300); tone(95,0.2,'sawtooth',0.12,0,60); $('hurt').style.opacity=0.45; setTimeout(function(){$('hurt').style.opacity=0;},180);
         if(hp<=0){ hp=0; if(mode==='menu')closeBar(); if(mode==='shop')closeShop(); if(mode==='camp')closeCamp(); venom=0; turn(); } }
       z.gr-=dt; if(z.gr<=0){ z.gr=rnd(4,10); if(d<30)tone(rnd(75,105),0.8,'sawtooth',clamp(0.07-d*0.002,0.01,0.07),0,rnd(50,65)); } }
     else if(z.dead>0){ z.dead-=dt; z.g.rotation.x=Math.max(-PI/2,z.g.rotation.x-dt*5); z.g.position.y=0.2-Math.max(0,1.2-z.dead)*0.5; if(z.dead<=0)z.g.visible=false; } }
@@ -2266,8 +2269,8 @@ function toggleTP(){ if(mode==='camp'){ campView=!campView; tpInit=false; toast(
 yLabel(); $('yBtn').addEventListener('click',function(e){ e.stopPropagation(); flipY(); });
 viewLabels(); $('viewBtn').addEventListener('click',function(e){ e.stopPropagation(); toggleTP(); }); $('camBtn').addEventListener('click',function(e){ e.stopPropagation(); toggleTP(); this.blur(); });
 function updateAvatar(dt,spd,run){
-  gun.visible=!tpNow; gunL.visible=!tpNow; hip.visible=!tpNow; zArms.visible=zmode&&!tpNow;
-  avatar.visible=tpNow&&!zmode&&mode!=='passout'; zAvatar.visible=tpNow&&zmode&&mode!=='passout'; if(!tpNow)return;
+  var man=FORM==='man'||zmode; gun.visible=!tpNow&&man; gunL.visible=!tpNow&&man; hip.visible=!tpNow&&man; zArms.visible=zmode&&!tpNow;
+  avatar.visible=tpNow&&!zmode&&mode!=='passout'&&FORM==='man'; zAvatar.visible=tpNow&&zmode&&mode!=='passout'; if(!tpNow)return;
   var av=zmode?zAvatar:avatar, p=av.userData.p, ph=T*(run?13:8), amp=mount?0:Math.min(0.8,spd*0.13);
   av.position.set(P.x,P.y+(mount?1.2+mount.bob:0),P.z); av.rotation.y=P.head+PI;
   var off=((P.yaw-P.head+PI)%(2*PI)+2*PI)%(2*PI)-PI; p.head.rotation.y=clamp(off,-1.3,1.3);
@@ -2311,7 +2314,7 @@ cols.push(camp.col);
   box(0.5,0.3,0.34,0x6b4a22,-0.4,0.15,2.35,g); box(0.14,0.3,0.1,0x8a8a8a,0.3,0.15,2.3,g);
   g.visible=false; scene.add(g); })();
 var campThing={x:9e3,z:9e3,r:3.4,label:function(){return camp.on?'Sit down by the fire':null;},go:openCamp}; things.push(campThing);
-function pitchCamp(){ if(mode!=='play'||zmode)return;
+function pitchCamp(){ if(mode!=='play'||zmode)return; if(FORM==='bird'){ toast('A hawk doesn\'t pitch camp.',2); return; }
   if(mount){ toast('Climb down off your horse to pitch camp.',2.5); return; }
   var x=P.x-Math.sin(P.yaw)*3.2, z=P.z-Math.cos(P.yaw)*3.2;
   if(inTown(x,z)||inTown(P.x,P.z)){ toast('No camping in town or on the ranch — the sheriff won\'t have it. Find open ground.',3.5); return; }
@@ -2684,6 +2687,7 @@ function findThing(){ cur=null; curHorse=null; var best=1e9;
   for(var i=0;i<things.length;i++){ var t=things[i]; if(t===fishThing)continue; var d=Math.hypot(P.x-t.x,P.z-t.z); if(d<t.r&&d<best&&t.label()){ best=d; cur=t; } }
   if(!cur&&!mount&&!boat.on){ best=3; for(i=0;i<horses.length;i++){ var h=horses[i], dd=Math.hypot(P.x-h.g.position.x,P.z-h.g.position.z); if(dd<best){ best=dd; curHorse=h; } } }
   if(!cur&&!curHorse&&fishThing.label())cur=fishThing;
+  if(FORM!=='man')curHorse=null; if(FORM==='bird'&&BIRD.air){ cur=null; curHorse=null; }
 }
 function interact(){
   if(mode==='menu'){ closeBar(); return; }
@@ -3194,7 +3198,7 @@ function updateWolf(dt){
     if(w.t>rnd(7,7.2)+ (w.hp<w.max?-4:0)||d<14){ w.st='charge'; w.t=0; growl(0.16); } }
   else if(w.st==='charge'){ tx=P.x; tz=P.z; sp=13.5;
     if(d<2.3&&w.cool<=0&&mode==='play'){ w.cool=1.4; w.st='back'; w.t=0;
-      hp-=mount?16:24; sinceHit=0; noise(0.2,0.35,700,'bandpass'); tone(110,0.3,'sawtooth',0.14,0,50); $('hurt').style.opacity=0.6; setTimeout(function(){$('hurt').style.opacity=0;},260);
+      hp-=(mount?16:24)*hurtMul(); sinceHit=0; noise(0.2,0.35,700,'bandpass'); tone(110,0.3,'sawtooth',0.14,0,50); $('hurt').style.opacity=0.6; setTimeout(function(){$('hurt').style.opacity=0;},260);
       P.vx=(dx/d)*9; P.vz=(dz/d)*9;
       if(hp<=0&&!zmode){ hp=0; venom=0; if(mode==='menu')closeBar(); if(mode==='shop')closeShop(); if(mode==='camp')closeCamp(); knockedOut(); w.st='flee'; w.t=0; } }
     if(w.t>9){ w.st='stalk'; w.t=0; } }
@@ -3266,7 +3270,7 @@ function hitsPlayer(c){ var r=(mount?0.75:0.4); return c[0]<P.x+r&&c[0]+1>P.x-r&
 function bBar(){ var el=$('bbar'); if(!el)return; if(!buildOn){ el.style.display='none'; return; } el.style.display='flex';
   el.innerHTML=BLK.map(function(d,t){ return '<div class="bs'+(t===bSel?' on':'')+'"><i style="background-image:url('+d.cv.toDataURL()+')"></i><span>'+(t+1)+' '+d.n+'</span></div>'; }).join('')+
     '<p>'+(pad.used?'R2 place · L2 remove · D-pad ← → choose · tap touchpad to stop building':'Click place · right-click remove · wheel or 1–9 choose · N to stop building')+'</p>'; }
-function toggleBuild(){ if(mode!=='play'||zmode||!started)return; buildOn=!buildOn;
+function toggleBuild(){ if(mode!=='play'||zmode||!started)return; if(FORM==='bird'&&!buildOn){ toast('A hawk can\'t lay blocks.',2); return; } buildOn=!buildOn;
   if(buildOn){ setAim(false); endInspect(); setHolst(true); toast(blockN?'Building. '+blockN+' blocks stand in the Territory.':'Building. Pick a block and start your cabin — logs for the walls, shingles for the roof, a door and a lantern.',4); }
   else { bOutline.visible=bHitLine.visible=false; }
   bBar(); }
@@ -3307,7 +3311,7 @@ function netConnect(){ if(!NET.url||NET.ws)return; var ws; try{ ws=new WebSocket
 function netSend(o){ if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.ws.send(JSON.stringify(o)); }
 function netBlock(add,c,t){ netSend({t:'blk',a:add,k:c,b:t}); }
 function netShot(){ netSend({t:'shot',g:gi}); }
-function netMsg(m){
+function netMsg(m){ netWoods(m);
   if(m.t==='welcome'){ NET.on=true; NET.id=m.id; clearBlocks(); (m.blocks||[]).forEach(function(b){ addBlock(b[0],b[1],b[2],b[3]); }); bDirty=false;
     (m.players||[]).forEach(function(p){ netPeer(p.id,p.name,p.hat); if(p.st)netState(p.id,p.st,true); });
     if(m.time)netTime(m.time);
@@ -3553,16 +3557,18 @@ var forest={trees:[],grid:{},deer:[]};
     var e=1-Math.hypot((x+360)/210,(z-1090)/240); if(R()>0.25+e*1.6)continue;
     if(waterDepth(x,z)>0||riverDist(x,z)<30)continue;
     var cedar=R()<0.28, s=cedar?rnd(0.7,1.1):rnd(0.8,1.35), y=groundH(x,z);
-    (cedar?cedars:pines).push([x,y,z,s,rnd(0,6)]); n++;
-    var k=Math.floor(x/10)+','+Math.floor(z/10); (forest.grid[k]=forest.grid[k]||[]).push([x,z,cedar?0.28*s:0.4*s]); }
+    var L0=cedar?cedars:pines; L0.push([x,y,z,s,rnd(0,6)]); n++;
+    var k=Math.floor(x/10)+','+Math.floor(z/10); (forest.grid[k]=forest.grid[k]||[]).push([x,z,cedar?0.28*s:0.4*s,(cedar?'c':'p')+(L0.length-1)]); }
   function inst(geo,m,list,yOff,sy){ var im=new THREE.InstancedMesh(geo,m,list.length), mx=new THREE.Matrix4(), q=new THREE.Quaternion(), sv=new THREE.Vector3(), pv=new THREE.Vector3(), ay=new THREE.Vector3(0,1,0);
     list.forEach(function(t,i){ q.setFromAxisAngle(ay,t[4]); sv.set(t[3],t[3]*(sy||1),t[3]); pv.set(t[0],t[1]+yOff*t[3],t[2]); mx.compose(pv,q,sv); im.setMatrixAt(i,mx); });
     im.frustumCulled=false; scene.add(im); return im; }
   var bark=mat(0x6a4a32), bark2=mat(0x5a4436), needles=new THREE.MeshLambertMaterial({color:0x2f5a34,flatShading:true}), needles2=new THREE.MeshLambertMaterial({color:0x3a6a3c,flatShading:true}), cedarM=new THREE.MeshLambertMaterial({color:0x34563a,flatShading:true});
   var trunks=inst(new THREE.CylinderGeometry(0.28,0.42,12,7),bark,pines,6); blockers.push(trunks);
-  inst(new THREE.ConeGeometry(2.6,7,7),needles,pines,8.5); inst(new THREE.ConeGeometry(1.9,5,7),needles2,pines,12.2); inst(new THREE.ConeGeometry(1.2,3,7),needles,pines,15);
+  var pc1=inst(new THREE.ConeGeometry(2.6,7,7),needles,pines,8.5), pc2=inst(new THREE.ConeGeometry(1.9,5,7),needles2,pines,12.2), pc3=inst(new THREE.ConeGeometry(1.2,3,7),needles,pines,15);
+  forest.pine={list:pines,m:[trunks,pc1,pc2,pc3]};
   var ct=inst(new THREE.CylinderGeometry(0.18,0.28,2.4,6),bark2,cedars,1.2); blockers.push(ct);
-  inst(new THREE.ConeGeometry(1.7,4.2,7),cedarM,cedars,3.4); inst(new THREE.IcosahedronGeometry(1.4,0),cedarM,cedars,2.2,1.2);
+  var cc1=inst(new THREE.ConeGeometry(1.7,4.2,7),cedarM,cedars,3.4), cc2=inst(new THREE.IcosahedronGeometry(1.4,0),cedarM,cedars,2.2,1.2);
+  forest.cedar={list:cedars,m:[ct,cc1,cc2]};
   // rocks, fallen logs, a needle-carpeted floor
   for(var r=0;r<26;r++){ var rx=rnd(-540,-180), rz=rnd(880,1300); if(!inForest(rx,rz)||waterDepth(rx,rz)>0)continue; var rk=new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(1.2,3.2),0),new THREE.MeshLambertMaterial({color:0x8a8070,flatShading:true})); rk.position.set(rx,groundH(rx,rz)+0.4,rz); rk.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3)); rk.scale.y=0.7; scene.add(rk); col(rx-1.6,rx+1.6,rz-1.6,rz+1.6,1.8); }
   for(var f=0;f<30;f++){ var lx=rnd(-540,-180), lz=rnd(880,1300); if(!inForest(lx,lz)||waterDepth(lx,lz)>0)continue; var lg=cyl(0.3,0.35,rnd(5,9),bark,lx,groundH(lx,lz)+0.3,lz,null,7); lg.rotation.z=PI/2; lg.rotation.y=rnd(0,PI); }
@@ -3765,7 +3771,7 @@ function updateChupa(dt){ var C=CH;
   if(!isNight||inTown(P.x,P.z)||Math.hypot(P.x-C.x,P.z-C.z)>140){ C.st='leave'; }
   var dx=P.x-C.x, dz=P.z-C.z, d=Math.hypot(dx,dz)||1, tx, tz, sp;
   if(C.st==='stalk'){ C.ang+=dt*0.35; var r=15; tx=P.x+Math.sin(C.ang)*r; tz=P.z+Math.cos(C.ang)*r; sp=6; if(R()<dt*0.5)noise(0.35,0.05,2400,'bandpass'); if(C.t>rnd(5,9)){ C.st='lunge'; C.t=0; tone(1100,0.3,'sawtooth',0.07,0,700); } }
-  else if(C.st==='lunge'){ tx=P.x; tz=P.z; sp=13; if(d<1.5){ if(mode==='play'&&!zmode){ hp-=9; sinceHit=0; $('hurt').style.opacity=0.45; setTimeout(function(){$('hurt').style.opacity=0;},180); noise(0.12,0.3,1800,'bandpass'); tone(300,0.2,'sawtooth',0.1,0,120); }
+  else if(C.st==='lunge'){ tx=P.x; tz=P.z; sp=13; if(d<1.5){ if(mode==='play'&&!zmode){ hp-=(9)*hurtMul(); sinceHit=0; $('hurt').style.opacity=0.45; setTimeout(function(){$('hurt').style.opacity=0;},180); noise(0.12,0.3,1800,'bandpass'); tone(300,0.2,'sawtooth',0.1,0,120); }
       spotted('chupacabra','The chupacabra — spines, red eyes, and it just bit you.'); C.st='back'; C.t=0; } if(C.t>3){ C.st='back'; C.t=0; } }
   else if(C.st==='back'){ tx=C.x-dx/d*10; tz=C.z-dz/d*10; sp=10; if(C.t>1.4){ C.st='stalk'; C.t=0; C.ang=Math.atan2(C.x-P.x,C.z-P.z); } }
   else { tx=C.x-dx/d*10; tz=C.z-dz/d*10; sp=12; if(d>110||C.t>12){ C.on=false; C.g.visible=false; C.cool=rnd(150,300); return; } }
@@ -3839,7 +3845,7 @@ function updateHoop(dt){ var H=HS;
   var sp=9; H.x+=Math.sin(H.dir)*sp*dt; H.z+=Math.cos(H.dir)*sp*dt; H.spin+=sp/0.62*dt;
   H.g.position.set(H.x,groundH(H.x,H.z),H.z); H.g.rotation.y=H.dir+PI/2; H.inner.rotation.z=H.spin;
   if(R()<dt*3)noise(0.08,0.03,900,'bandpass');
-  if(d<1.3&&!H.bit&&mode==='play'&&!zmode){ H.bit=true; hp-=7; venom=Math.max(venom,2); sinceHit=0; noise(0.1,0.3,2500,'bandpass'); $('hurt').style.opacity=0.45; setTimeout(function(){$('hurt').style.opacity=0;},180); spotted('hoopsnake','A hoop snake — it came rolling across the prairie with its tail in its mouth and bit you on the way past.'); }
+  if(d<1.3&&!H.bit&&mode==='play'&&!zmode){ H.bit=true; hp-=(7)*hurtMul(); venom=Math.max(venom,2); sinceHit=0; noise(0.1,0.3,2500,'bandpass'); $('hurt').style.opacity=0.45; setTimeout(function(){$('hurt').style.opacity=0;},180); spotted('hoopsnake','A hoop snake — it came rolling across the prairie with its tail in its mouth and bit you on the way past.'); }
   if(d>4)H.bit=false;
   if(inView(H.x,groundH(H.x,H.z)+0.6,H.z,40))spotted('hoopsnake','A hoop snake — tail in its mouth, rolling across the prairie like a wagon hoop, straight at you.');
   if(H.t>30||d>120){ H.on=false; H.g.visible=false; H.cool=rnd(200,420); } }
@@ -3963,7 +3969,7 @@ document.addEventListener('keydown',function(e){ if(!started)return; var k=e.cod
   if(isCheat)cheat(); });
 document.addEventListener('keyup',function(e){ keys[e.code]=false; });
 window.addEventListener('blur',function(){ keys={}; dragging=false; });
-function begin(byMouse){ if(started)return; audio(); $('start').style.display='none'; started=true;
+function begin(byMouse){ if(started)return; audio(); $('start').style.display='none'; started=true; setTimeout(function(){ setForm(FORM,FORM==='man'); },60);
   if(NET.url){ var nn=($('netName').value||'').trim().replace(/[^\w .'\-]/g,'').slice(0,20)||('Stranger '+((Math.random()*90+10)|0)); NET.name=nn; try{ localStorage.setItem('dg_name',nn); }catch(e){} netConnect(); } if(byMouse)grab(); toast('You ride into Dusty Gulch with 13 silver dollars, a Colt Navy and a Bowie knife. The saloon\'s on your left, the gallery\'s at the far end of the street, and the ranch is out east. Scotts Bluff stands to the west and Chimney Rock to the east. The long range is past the shooting gallery.',9); }
 $('go').addEventListener('click',function(){ begin(true); });
 
@@ -4154,6 +4160,331 @@ function drawMap(){ var x=mctx; x.clearRect(0,0,mapC.width,mapC.height);
   x.fillStyle='#ff5a4a'; x.beginPath(); x.arc(mx(bart.position.x),mz(bart.position.z),2.5,0,7); x.fill();
   x.save(); x.translate(mx(clamp(P.x,-58,208)),mz(clamp(P.z,-98,98))); x.rotate(-P.yaw); x.fillStyle='#ffd76a'; x.strokeStyle='#2a1708'; x.lineWidth=1; x.beginPath(); x.moveTo(0,-7); x.lineTo(5,5); x.lineTo(0,2); x.lineTo(-5,5); x.closePath(); x.fill(); x.stroke(); x.restore(); }
 
+/* ======================================================================================================
+   PLAY AS BIGFOOT OR A HAWK. Choose on the start screen, or press K to change.
+   Bigfoot: eight feet of fur. Fast, hard to hurt, no guns: click to swipe, and he fells a tree in two shoves.
+   The hawk: real flight. Look where you want to go; W to speed up, S to slow, Space to flap, Shift to dive,
+   A and D to carve a turn. Glide down slowly to land; Space takes off again.
+   ====================================================================================================== */
+var FORM='man', FORMS=['man','bigfoot','bird'], FORM_NAME={man:'Cowboy',bigfoot:'Bigfoot',bird:'Hawk'};
+try{ var fs0=localStorage.getItem('dg_form'); if(FORMS.indexOf(fs0)>=0)FORM=fs0; }catch(e){}
+var axeSwing=0, bfSwipe=0, formCool=0, BFW={n:'Bigfoot',melee:true,dmg:120,cool:0.7};
+var BIRD={air:false,v:0,lift:0,flapCool:0,ph:0,y:0,bank:0,lastYaw:0,flapT:0,windT:0};
+function hurtMul(){ return FORM==='bird'&&P.y-P.gh>1.5?0:FORM==='bigfoot'?0.5:1; }   // a hawk on the wing can't be reached; Bigfoot shrugs off half of it
+function formSpeed(run){ return FORM==='bigfoot'?(run?1.45:1.25):FORM==='bird'?(BIRD.air?0:0.45):1; }
+
+// --- Bigfoot, as you
+var bfAv=(function(){ var g=new THREE.Group(), p={}, fur=0x3a2a1e, fur2=0x2e2016, face=0x5a4636;
+  function limb(x,y,w,h,d,c){ var G=new THREE.Group(); G.position.set(x,y,0); g.add(G); box(w,h,d,c,0,-h/2,0,G); return G; }
+  p.legL=limb(-0.32,1.2,0.46,1.2,0.5,fur2); p.legR=limb(0.32,1.2,0.46,1.2,0.5,fur2);
+  box(0.5,0.14,0.62,0x1e140c,-0.32,0.07,0.06,g); box(0.5,0.14,0.62,0x1e140c,0.32,0.07,0.06,g);   // big feet
+  box(1.15,1.3,0.75,fur,0,1.85,0,g); box(1.3,0.5,0.85,fur,0,2.45,-0.05,g);
+  p.head=new THREE.Group(); p.head.position.set(0,2.65,0.1); g.add(p.head);
+  box(0.5,0.5,0.5,fur,0,0.2,0.02,p.head); box(0.38,0.3,0.12,face,0,0.15,0.28,p.head); box(0.42,0.12,0.14,fur2,0,0.33,0.26,p.head);
+  box(0.06,0.05,0.02,0x111111,-0.09,0.21,0.35,p.head); box(0.06,0.05,0.02,0x111111,0.09,0.21,0.35,p.head);
+  p.armL=limb(-0.78,2.55,0.3,1.55,0.34,fur); p.armR=limb(0.78,2.55,0.3,1.55,0.34,fur);
+  g.visible=false; g.userData.p=p; scene.add(g); return g; })();
+var bfArms=(function(){ var g=new THREE.Group(); camera.add(g); [-1,1].forEach(function(s){ var a=new THREE.Group(); a.position.set(s*0.42,-0.5,-0.55); g.add(a);
+    box(0.24,0.24,0.95,0x3a2a1e,0,0,-0.2,a); box(0.28,0.16,0.26,0x4a3626,0,-0.04,-0.72,a); a.rotation.x=0.18; a.rotation.y=-s*0.12; g.userData[s<0?'L':'R']=a; });
+  g.visible=false; return g; })();
+
+// --- the hawk: a red-tail, rufous tail, pale belly, wings that flap and fold
+var hawk=(function(){ var g=new THREE.Group(), b=new THREE.Group(), p={}; g.add(b); g.rotation.order='YXZ'; p.b=b;
+  var br=0x6a4a2e, lt=0xdccaa4, dk=0x3a2818;
+  box(0.22,0.2,0.62,br,0,0,0,b); box(0.18,0.1,0.5,lt,0,-0.08,0.0,b);
+  box(0.17,0.17,0.2,br,0,0.07,-0.37,b); box(0.06,0.06,0.1,0xe2b23e,0,0.03,-0.5,b); box(0.04,0.06,0.04,0x2a2a2a,0,0.0,-0.56,b);
+  box(0.035,0.035,0.02,0x2a1a08,-0.085,0.1,-0.42,b); box(0.035,0.035,0.02,0x2a1a08,0.085,0.1,-0.42,b);
+  var tl=box(0.32,0.03,0.3,0xa8482a,0,0.0,0.44,b); p.tail=tl;
+  ['L','R'].forEach(function(n,i){ var s=i?1:-1, w=new THREE.Group(); w.position.set(s*0.1,0.05,-0.04); b.add(w);
+    box(0.56,0.03,0.32,br,s*0.28,0,0,w); var o=new THREE.Group(); o.position.set(s*0.56,0,0); w.add(o);
+    box(0.5,0.025,0.26,br,s*0.25,0,0.02,o); box(0.18,0.02,0.22,dk,s*0.58,0,0.05,o); box(0.5,0.026,0.06,lt,s*0.25,-0.004,-0.1,o);
+    p['w'+n]=w; p['o'+n]=o; });
+  p.legs=new THREE.Group(); b.add(p.legs); box(0.04,0.2,0.04,0xe2b23e,-0.06,-0.2,0.05,p.legs); box(0.04,0.2,0.04,0xe2b23e,0.06,-0.2,0.05,p.legs);
+  g.scale.setScalar(1.9); g.visible=false; g.userData.p=p; scene.add(g); return g; })();
+
+function setForm(f,quiet){ if(FORMS.indexOf(f)<0)return; if(f!=='man'){ setAim(false); if(!holst)setHolst(true); if(mount)interact(); }
+  if(f==='bird'&&buildOn)toggleBuild();
+  FORM=f; BIRD.air=false; BIRD.v=0; try{ localStorage.setItem('dg_form',f); }catch(e){}
+  if(!quiet)toast(f==='bigfoot'?'You are Bigfoot. Eight feet of fur: fast, hard to hurt, no guns. Click to swipe. You can shove a tree over in two goes. K changes you back.':
+    f==='bird'?'You are a red-tailed hawk. Space to take off and to flap, look where you want to go, W faster, S slower, Shift to dive, A / D to turn. Glide down slowly to land. Press T for the chase camera. K changes you back.':
+    'You are yourself again: a drifter with a Colt Navy. K changes form.',8); }
+function cycleForm(){ if(!started||mode!=='play'||zmode||boat.on)return; if(FORM==='bird'&&BIRD.air&&P.y-P.gh>3){ toast('Land first.',2); return; } setForm(FORMS[(FORMS.indexOf(FORM)+1)%FORMS.length]); }
+function formAttack(){ if(formCool>0)return;
+  if(FORM==='bigfoot'){ formCool=BFW.cool; bfSwipe=0.45; slash(BFW); tone(110,1.0,'sawtooth',0.12,0,70); noise(0.8,0.22,320,'lowpass'); tone(68,1.2,'square',0.05,0,52); }
+  else if(FORM==='bird'){ formCool=1.2; tone(2700,0.55,'sawtooth',0.045,0,1500); tone(3000,0.45,'triangle',0.035,0.06,1700); } }
+function flapSnd(){ noise(0.12,0.12,700,'bandpass'); noise(0.1,0.08,400,'lowpass',0.05); }
+
+// the hawk's flight, run in the movement step in place of walking
+function birdFly(dt,can){ var B=BIRD;
+  if(B.flapCool>0)B.flapCool-=dt; if(B.flapT>0)B.flapT-=dt;
+  var flap=can&&(keys.Space||pad.jump);
+  if(!B.air){ B.y=P.y; if(flap&&B.flapCool<=0&&mode==='play'){ B.air=true; B.v=7; B.lift=8; B.y=P.y+0.5; B.flapCool=0.25; B.flapT=0.5; flapSnd(); } return; }
+  var cp=Math.cos(P.pitch), fx=-Math.sin(P.yaw)*cp, fy=Math.sin(P.pitch), fz=-Math.cos(P.yaw)*cp;
+  var dive=can&&(keys.ShiftLeft||keys.ShiftRight||pad.run), fwd=can&&(keys.KeyW||keys.ArrowUp||pad.ly<-0.3), back=can&&(keys.KeyS||keys.ArrowDown||pad.ly>0.3);
+  var tgt=dive?36:fwd?22:back?5:12;
+  B.v+=(tgt-B.v)*Math.min(1,dt*(dive?0.9:0.7)); B.v-=fy*10*dt; B.v=clamp(B.v,2,50);
+  if(flap&&B.flapCool<=0){ B.lift=Math.min(B.lift+5.5,10); B.flapCool=0.3; B.flapT=0.45; flapSnd(); }
+  B.lift*=Math.exp(-2.2*dt);
+  var sink=clamp(1-B.v/11,0,1)*5+1.0;   // a glide always loses a little height, a slow one a lot
+  var turn=(can&&keys.KeyA?1:0)-(can&&keys.KeyD?1:0)-(pad.used?pad.lx:0); P.yaw+=turn*dt*1.6;
+  P.x+=fx*B.v*dt; P.z+=fz*B.v*dt; B.y+=(fy*B.v+B.lift-sink)*dt; B.y=Math.min(B.y,340);
+  P.x=clamp(P.x,-680,P.z>SOUTH0?700:620); P.z=clamp(P.z,-420,1380);
+  var gh=Math.max(groundH(P.x,P.z),blockFloor(P.x,P.z,B.y,0.3)), wet=waterDepth(P.x,P.z)>0.2; if(wet)gh=Math.max(gh,WL+0.5);
+  if(B.y<gh+0.3){ if(!wet&&(B.v<17||(fy<-0.05&&B.v<26))){ B.air=false; B.y=gh; B.v=0; noise(0.06,0.1,800); } else { B.y=gh+0.3; B.v*=0.85; } }
+  if(B.air&&B.y-gh<9){ resolve(P,0.35,B.y-gh); blockPush(P,0.35,B.y); }   // low over town, the walls still stop you
+  P.y=B.y; P.vy=0; P.vx=P.vz=0; P.gh=gh;
+  B.windT-=dt; if(B.windT<=0){ B.windT=0.25; if(B.v>18)noise(0.32,clamp((B.v-18)/30,0,0.07),300+B.v*18,'bandpass'); } }
+
+var fv=new THREE.Vector3();
+function updateForms(dt,spd,run){
+  if(formCool>0)formCool-=dt; if(axeSwing>0)axeSwing-=dt; if(bfSwipe>0)bfSwipe-=dt;
+  var man=FORM==='man', show=tpNow&&!zmode&&mode!=='passout';
+  bfArms.visible=FORM==='bigfoot'&&!tpNow&&!zmode;
+  if(bfArms.visible){ var sw=bfSwipe>0?Math.sin((1-bfSwipe/0.45)*PI):0, wk=Math.sin(T*(run?11:7))*Math.min(1,spd*0.12)*0.08;
+    bfArms.userData.R.rotation.set(0.18-sw*0.9+wk,-0.12+sw*1.3,sw*0.5); bfArms.userData.L.rotation.set(0.18-wk,0.12,0); }
+  // Bigfoot, seen from behind
+  bfAv.visible=show&&FORM==='bigfoot';
+  if(bfAv.visible){ var p=bfAv.userData.p, ph=T*(run?9:6), amp=Math.min(0.7,spd*0.09);
+    bfAv.position.set(P.x,P.y,P.z); bfAv.rotation.y=P.head+PI;
+    p.legL.rotation.x=Math.sin(ph)*amp; p.legR.rotation.x=-Math.sin(ph)*amp;
+    var sw2=bfSwipe>0?Math.sin((1-bfSwipe/0.45)*PI):0;
+    p.armL.rotation.x=-Math.sin(ph)*amp*0.9; p.armR.rotation.x=Math.sin(ph)*amp*0.9-sw2*2.2; p.armR.rotation.z=sw2*0.6;
+    p.head.rotation.y=clamp(((P.yaw-P.head+PI)%(2*PI)+2*PI)%(2*PI)-PI,-1,1); }
+  // the hawk
+  hawk.visible=show&&FORM==='bird';
+  if(FORM==='bird'){ var hp2=hawk.userData.p, B=BIRD;
+    var dy=((P.yaw-B.lastYaw+PI)%(2*PI)+2*PI)%(2*PI)-PI; B.lastYaw=P.yaw; B.bank+=(clamp(-dy/Math.max(dt,1e-3)*0.35,-0.9,0.9)-B.bank)*Math.min(1,dt*4);
+    hawk.position.set(P.x,P.y+(B.air?0.25:0.32),P.z); hawk.rotation.y=P.yaw;
+    if(B.air){ var flapping=B.flapT>0||B.v<9, rate=flapping?13:0; B.ph+=dt*rate;
+      var a=flapping?Math.sin(B.ph)*0.75:0.12+Math.sin(T*1.7)*0.03, a2=flapping?Math.sin(B.ph-0.6)*0.45:0.05;
+      hp2.wL.rotation.set(0,0,-a); hp2.wR.rotation.set(0,0,a); hp2.oL.rotation.set(0,0,-a2); hp2.oR.rotation.set(0,0,a2); hp2.wL.scale.x=hp2.wR.scale.x=1;
+      hawk.rotation.x=clamp(P.pitch,-1.1,0.8); hawk.rotation.z=B.bank; hp2.legs.visible=false; hp2.tail.rotation.x=0; }
+    else { hp2.wL.rotation.set(0,1.3,-0.2); hp2.wR.rotation.set(0,-1.3,0.2); hp2.oL.rotation.set(0,0.25,0); hp2.oR.rotation.set(0,-0.25,0);   // wings folded back along its body
+      hawk.rotation.x=0.55; hawk.rotation.z=0; hp2.legs.visible=true; hp2.tail.rotation.x=-0.4; } }
+}
+// the start screen: who rides in
+(function(){ var go=$('go'); if(!go)return; var row=document.createElement('div'); row.id='formRow';
+  row.style.cssText='margin:4px 0 14px;font-size:16px;color:#f6e7c8';
+  row.innerHTML='Ride in as: '+FORMS.map(function(f){ return '<button data-form="'+f+'" style="font:inherit;font-size:16px;padding:7px 14px;margin:0 4px;color:#f6e7c8;background:#4a2a12;border:2px solid #c89a4b;border-radius:8px;cursor:pointer">'+FORM_NAME[f]+'</button>'; }).join('');
+  go.parentNode.insertBefore(row,go);
+  function mark(){ Array.prototype.forEach.call(row.querySelectorAll('button'),function(b){ var on=b.getAttribute('data-form')===FORM; b.style.background=on?'#c89a4b':'#4a2a12'; b.style.color=on?'#2a1708':'#f6e7c8'; }); }
+  row.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b)return; e.stopPropagation(); FORM=b.getAttribute('data-form'); try{ localStorage.setItem('dg_form',FORM); }catch(er){} mark(); });
+  mark(); })();
+document.addEventListener('keydown',function(e){ if(!started||e.repeat)return; if(e.code==='KeyK')cycleForm(); else if(e.code==='KeyL')layCabin(); });
+/* ======================================================================================================
+   THE WOODSMAN: fell the pines and cedars of the Wildcat Hills with an axe, buck them into logs,
+   and raise a real log cabin a course at a time: stone footings, sill logs, notched corners with chinking
+   between the courses, a door and windows, gable ends, a ridge pole, a shake roof and a stone chimney.
+   Press E at a tree to swing the axe. Press L out in open country to stake out a cabin.
+   ====================================================================================================== */
+var LOGS=0, CHOPPED={}, CABINS={}, FELLING=[];
+var logHud=document.createElement('div'); logHud.style.cssText='margin-top:6px;font-size:16px;color:#ffd76a;display:none';
+$('stats').appendChild(logHud);
+function setLogs(n){ LOGS=Math.max(0,n|0); try{ localStorage.setItem('dg_logs',LOGS); }catch(e){} logHud.textContent=LOGS+(LOGS===1?' log':' logs'); logHud.style.display=LOGS>0?'block':'none'; }
+try{ setLogs(+localStorage.getItem('dg_logs')||0); }catch(e){ setLogs(0); }
+var localWorld=!NET.url;   // played straight from a file or a preview, not from the server: keep felled trees and cabins in this browser
+function saveLocal(){ if(!localWorld)return; try{ localStorage.setItem('dg_chopped',Object.keys(CHOPPED).join(',')); localStorage.setItem('dg_cabins',JSON.stringify(Object.keys(CABINS).map(function(k){ var c=CABINS[k]; return {id:c.id,x:c.x,z:c.z,ry:c.ry,stage:c.stage}; }))); }catch(e){} }
+
+// ---- trees
+var zeroM=new THREE.Matrix4().makeScale(0,0,0);
+function treeData(id){ var kind=id[0]==='p'?forest.pine:forest.cedar; return kind?{kind:kind,i:+id.slice(1),t:kind.list[+id.slice(1)],pine:id[0]==='p'}:null; }
+function hideTree(id){ if(CHOPPED[id])return; var d=treeData(id); if(!d||!d.t)return; CHOPPED[id]=1; var t=d.t;
+  d.kind.m.forEach(function(m){ m.setMatrixAt(d.i,zeroM); m.instanceMatrix.needsUpdate=true; });
+  var k=Math.floor(t[0]/10)+','+Math.floor(t[2]/10), L=forest.grid[k]; if(L)for(var n=L.length-1;n>=0;n--)if(L[n][3]===id)L.splice(n,1);
+  var r=(d.pine?0.38:0.24)*t[3]; cyl(r,r*1.15,0.5,0x5e4230,t[0],t[1]+0.25,t[2],null,8); cyl(r*0.95,r*0.95,0.03,0xd9b98a,t[0],t[1]+0.51,t[2],null,8); }   // the stump, pale where it was cut
+var treeThing={x:0,z:-9999,r:2.4,id:null,hits:0,cool:0,
+  need:function(){ return FORM==='bigfoot'?2:(this.id&&this.id[0]==='p'?6:4); },
+  label:function(){ if(!this.id||FORM==='bird')return null; var big=FORM==='bigfoot'; return (big?'Shove over the ':'Chop down the ')+(this.id[0]==='p'?'pine':'cedar')+(this.hits?'  '+this.hits+' / '+this.need():''); },
+  go:function(){ chopSwing(); } };
+things.push(treeThing);
+function nearTree(){ var best=null, bd=9; treeThing.z=-9999;
+  if(FORM!=='bird'&&!mount&&P.z>830&&P.x<-130){ var cx=Math.floor(P.x/10), cz=Math.floor(P.z/10);
+    for(var i=cx-1;i<=cx+1;i++)for(var k=cz-1;k<=cz+1;k++){ var L=forest.grid[i+','+k]; if(!L)continue;
+      for(var n=0;n<L.length;n++){ var t=L[n], d=Math.hypot(P.x-t[0],P.z-t[1])-t[2]; if(d<1.6&&d<bd){ bd=d; best=t; } } } }
+  if(best){ if(treeThing.id!==best[3]){ treeThing.id=best[3]; treeThing.hits=0; } treeThing.x=best[0]; treeThing.z=best[1]; treeThing.r=best[2]+2; }
+  else treeThing.id=null; }
+var chipV=new THREE.Vector3();
+function chopSwing(){ var T0=treeThing; if(!T0.id||T0.cool>0)return; T0.cool=FORM==='bigfoot'?0.7:0.5; T0.hits++;
+  var d=treeData(T0.id); chipV.set(T0.x+(P.x-T0.x)*0.35,(d?d.t[1]:P.y)+1.0,T0.z+(P.z-T0.z)*0.35);
+  if(FORM==='bigfoot'){ noise(0.2,0.35,260,'lowpass'); tone(90,0.25,'sine',0.25,0,60); bfSwipe=0.45; }
+  else { noise(0.07,0.4,1100,'bandpass'); tone(150,0.09,'sine',0.25,0,95); noise(0.05,0.12,3200,'highpass',0.02); axeSwing=0.32; }
+  burst(chipV,0xe2c08a,6,2.4); kickOff-=0.025;
+  if(T0.hits>=T0.need())fellTree(T0.id); }
+function fellTree(id){ var d=treeData(id); if(!d||CHOPPED[id])return; var t=d.t, s=t[3];
+  // a stand-in tree that topples away from you, slow at first and then all at once
+  var g=new THREE.Group(), inner=new THREE.Group(); g.position.set(t[0],t[1],t[2]); g.rotation.y=Math.atan2(t[0]-P.x,t[2]-P.z); g.add(inner); scene.add(g);
+  if(d.pine){ cyl(0.28*s,0.42*s,12*s,0x6a4a32,0,6*s,0,inner,7); [[2.6,7,8.5,0x2f5a34],[1.9,5,12.2,0x3a6a3c],[1.2,3,15,0x2f5a34]].forEach(function(c){ var m=new THREE.Mesh(new THREE.ConeGeometry(c[0]*s,c[1]*s,7),new THREE.MeshLambertMaterial({color:c[3],flatShading:true})); m.position.y=c[2]*s; inner.add(m); }); }
+  else { cyl(0.18*s,0.28*s,2.4*s,0x5a4436,0,1.2*s,0,inner,6); var m2=new THREE.Mesh(new THREE.ConeGeometry(1.7*s,4.2*s,7),new THREE.MeshLambertMaterial({color:0x34563a,flatShading:true})); m2.position.y=3.4*s; inner.add(m2); }
+  hideTree(id); saveLocal(); netSend({t:'chop',id:id}); treeThing.id=null;
+  tone(200,1.7,'sawtooth',0.045,0,85); noise(1.4,0.05,500,'bandpass');                       // the creak and groan as it goes
+  toast(FORM==='bigfoot'?'Roots tear out of the ground and over it goes.':'Timber! It cracks, leans, and goes.',3);
+  FELLING.push({g:g,inner:inner,t:0,pine:d.pine,s:s,landed:false}); }
+function updateFelling(dt){
+  for(var i=FELLING.length-1;i>=0;i--){ var f=FELLING[i]; f.t+=dt;
+    var u=clamp(f.t/(f.pine?2.4:1.6),0,1); f.inner.rotation.x=PI/2*0.985*Math.pow(u,2.4);
+    if(u>=1&&!f.landed){ f.landed=true; noise(1.2,0.5,190,'lowpass'); noise(0.45,0.3,1600,'bandpass',0.04); tone(46,0.6,'sine',0.35);   // the crash
+      tmpV.set(f.g.position.x+Math.sin(f.g.rotation.y)*8*f.s,f.g.position.y+0.5,f.g.position.z+Math.cos(f.g.rotation.y)*8*f.s); burst(tmpV,0xb89a70,14,5); kickOff-=0.04;
+      var n=f.pine?4:2; setLogs(LOGS+n);
+      setTimeout(function(n2){ return function(){ toast('You limb it and buck the trunk into '+n2+' logs. ('+LOGS+' log'+(LOGS===1?'':'s')+' now. A cabin takes 26.) Press L out in open country to stake one out.',5); }; }(n),1400); }
+    if(f.t>25){ scene.remove(f.g); FELLING.splice(i,1); } } }
+
+// ---- cabins
+var CAB={L:6.4,W:5.0,r:0.17,h:0.3,courses:9,rise:1.8};   // length and width of the walls, log radius, course height, roof rise
+var CAB_COST=[0,2,2,2,2,2,2,2,2,2,4,4];                   // logs for each step: stake out, nine courses, gables and ridge, roof and finish
+var barkMats=[0x6a4a32,0x5e4230,0x735036,0x664632].map(function(c){ return new THREE.MeshLambertMaterial({color:c}); }), endMat=new THREE.MeshLambertMaterial({color:0xcfa572}),
+  chinkMat=new THREE.MeshLambertMaterial({color:0xcbbfa8}), stoneMats=[0x8a8478,0x7a756c,0x9a948a,0x6e6a62].map(function(c){ return new THREE.MeshLambertMaterial({color:c,flatShading:true}); });
+var shakeTex=(function(){ var c=document.createElement('canvas'); c.width=c.height=128; var x=c.getContext('2d'); x.fillStyle='#3e342c'; x.fillRect(0,0,128,128);
+  for(var r=0;r<8;r++)for(var q=0;q<7;q++){ x.fillStyle=['#5a4a3a','#4e4034','#66543f','#544537'][(r*3+q)%4]; x.fillRect(q*20-(r%2?10:0),r*16,18,14); x.fillStyle='rgba(0,0,0,0.35)'; x.fillRect(q*20-(r%2?10:0),r*16+13,18,3); }
+  var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,2); return t; })();
+var shakeMat=new THREE.MeshLambertMaterial({map:shakeTex}), winGlow=new THREE.MeshLambertMaterial({color:0x2a3038,emissive:0xffb050,emissiveIntensity:0}), hearthGlow=new THREE.MeshBasicMaterial({color:0x331a0a});
+function cabLog(par,len,x,y,z,alongX){ var m=new THREE.Mesh(new THREE.CylinderGeometry(CAB.r*(0.92+Math.random()*0.16),CAB.r,len,10),[barkMats[(Math.random()*4)|0],endMat,endMat]);
+  m.position.set(x,y,z); if(alongX)m.rotation.z=PI/2; else m.rotation.x=PI/2; m.rotation.y+=0; par.add(m); return m; }
+// one wall course: logs along one wall, leaving gaps for the door and windows
+function cabCourse(par,alongX,fixed,y,a,b,gaps){ var pts=[a]; (gaps||[]).forEach(function(g){ pts.push(g[0],g[1]); }); pts.push(b);
+  for(var i=0;i<pts.length;i+=2){ var p0=pts[i], p1=pts[i+1], len=p1-p0; if(len<0.15)continue; var mid=(p0+p1)/2;
+    if(alongX)cabLog(par,len,mid,y,fixed,true); else cabLog(par,len,fixed,y,mid,false); } }
+function buildCabin(c){
+  var g=new THREE.Group(), L=CAB.L, W=CAB.W, r=CAB.r, h=CAB.h, x0=-L/2, x1=L/2, z0=-W/2, z1=W/2;
+  // sit it level on footings at the height of its highest corner
+  var corners=[[x0,z0],[x1,z0],[x0,z1],[x1,z1]].map(function(q){ var cs=Math.cos(c.ry), sn=Math.sin(c.ry); return [c.x+q[0]*cs+q[1]*sn,c.z-q[0]*sn+q[1]*cs]; });
+  var gmin=1e9, gmax=-1e9; corners.forEach(function(q){ var y=groundH(q[0],q[1]); gmin=Math.min(gmin,y); gmax=Math.max(gmax,y); }); c.corners=corners;
+  var base=gmax+0.3; g.position.set(c.x,base,c.z); g.rotation.y=c.ry; scene.add(g); c.g=g; c.base=base; c.gmin=gmin;
+  var S=[]; for(var s=0;s<=11;s++){ var sg=new THREE.Group(); g.add(sg); S.push(sg); } c.S=S;
+  // 0: stone footings, sill logs and a plank floor
+  [[x0,z0],[x1,z0],[x0,z1],[x1,z1],[0,z0],[0,z1],[x0,0],[x1,0]].forEach(function(q,i){ var gy=groundH(c.x+q[0]*Math.cos(c.ry)+q[1]*Math.sin(c.ry),c.z-q[0]*Math.sin(c.ry)+q[1]*Math.cos(c.ry))-base, hgt=-gy+0.05;
+    var st=new THREE.Mesh(new THREE.BoxGeometry(0.62,hgt+0.3,0.62),stoneMats[i%4]); st.position.set(q[0],gy+(hgt+0.3)/2-0.3,q[1]); S[0].add(st); });
+  var fl=new THREE.Mesh(new THREE.BoxGeometry(L-0.2,0.08,W-0.2),new THREE.MeshLambertMaterial({color:0x8a6a44})); fl.position.y=0.02; S[0].add(fl);
+  for(var p=0;p<9;p++){ var ln=new THREE.Mesh(new THREE.BoxGeometry(L-0.2,0.005,0.02),new THREE.MeshBasicMaterial({color:0x5a4228})); ln.position.set(0,0.065,z0+0.3+p*0.55); S[0].add(ln); }
+  // 1–9: the wall courses. Front and back logs sit a half course lower than the side logs, so the corners interlock
+  var door=[[-0.55,0.55]], frontWin=[[1.5,2.4]], sideWin=[[-0.5,0.5]];
+  for(var j=0;j<CAB.courses;j++){ var sg2=S[j+1], yl=j*h+r, ys=j*h+r+h/2, over=0.36;
+    var fg=(j<=5?door:[]).concat(j===3||j===4?frontWin:[]);
+    cabCourse(sg2,true,z1,yl,x0-over,x1+over,fg);                                   // front, with the door and a window
+    cabCourse(sg2,true,z0,yl,x0-over,x1+over,[]);                                   // back
+    cabCourse(sg2,false,x0,ys,z0-over,z1+over,j===3||j===4?sideWin:[]);             // left side, with a window
+    cabCourse(sg2,false,x1,ys,z0-over,z1+over,[]);                                  // right side, where the chimney goes
+    if(j>0){ [[true,z1],[true,z0]].forEach(function(w){ var ck=new THREE.Mesh(new THREE.BoxGeometry(L,0.07,0.2),chinkMat); ck.position.set(0,j*h,w[1]); sg2.add(ck); });
+      [x0,x1].forEach(function(xx){ var ck=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.07,W),chinkMat); ck.position.set(xx,j*h+h/2,0); sg2.add(ck); }); } }
+  var top=CAB.courses*h+r, rise=CAB.rise;
+  // 10: gable ends (shorter logs climbing to the peak), the ridge pole and purlins
+  for(var k=0;k<6;k++){ var yk=top+k*h+h/2, frac=1-(k+0.7)*h/rise; if(frac<=0.05)break; var len=(W+0.3)*frac;
+    cabLog(S[10],len,x0,yk,0,false); cabLog(S[10],len,x1,yk,0,false); }
+  cabLog(S[10],L+1.2,0,top+rise,0,true);
+  [-1,1].forEach(function(sd){ cabLog(S[10],L+1.2,0,top+rise*0.5,sd*W*0.27,true); });
+  // 11: the roof, a door, window glass, a stone chimney, and a bunk, table and hearth inside
+  var half=W/2+0.55, slope=Math.hypot(half,rise+0.15), ang=Math.atan2(rise+0.15,half);
+  [-1,1].forEach(function(sd){ var rf=new THREE.Mesh(new THREE.BoxGeometry(L+1.4,0.12,slope),shakeMat); rf.position.set(0,top+rise/2+0.08,sd*(half/2)); rf.rotation.x=sd*ang; S[11].add(rf); });
+  var cap=new THREE.Mesh(new THREE.BoxGeometry(L+1.45,0.14,0.4),new THREE.MeshLambertMaterial({color:0x3a3029})); cap.position.set(0,top+rise+0.2,0); S[11].add(cap);
+  var dr=new THREE.Group(); dr.position.set(-0.52,0,z1); S[11].add(dr); var leaf=new THREE.Mesh(new THREE.BoxGeometry(1.0,1.95,0.07),new THREE.MeshLambertMaterial({color:0x6a4a2a})); leaf.position.set(0.5,0.98,0); dr.add(leaf); dr.rotation.y=1.25;   // standing open
+  [[1.95,z1,true],[x0,0,false]].forEach(function(w){ var pane=new THREE.Mesh(new THREE.BoxGeometry(w[2]?0.9:0.06,0.6,w[2]?0.06:1.0),winGlow); pane.position.set(w[2]?w[0]:w[0],1.35,w[2]?w[1]:w[1]); S[11].add(pane);
+    var fr=new THREE.Mesh(new THREE.BoxGeometry(w[2]?0.06:0.08,0.62,w[2]?0.08:0.06),new THREE.MeshLambertMaterial({color:0x4a3220})); fr.position.copy(pane.position); S[11].add(fr); });
+  for(var cy=-0.3;cy<top+rise+0.9;cy+=0.32){ var wd=cy<top?1.15:0.8, st2=new THREE.Mesh(new THREE.BoxGeometry(0.75+Math.random()*0.08,0.3,wd),stoneMats[(Math.random()*4)|0]); st2.position.set(x1+0.5+(Math.random()-0.5)*0.05,cy,(Math.random()-0.5)*0.05); S[11].add(st2); }
+  var hearth=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.55,0.8),hearthGlow); hearth.position.set(x1-0.22,0.35,0); S[11].add(hearth); c.hearth=hearth;
+  var bunk=new THREE.Mesh(new THREE.BoxGeometry(1.9,0.45,0.9),new THREE.MeshLambertMaterial({color:0x5a3a22})); bunk.position.set(x0+1.15,0.3,z0+0.6); S[11].add(bunk);
+  var bl=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.1,0.85),new THREE.MeshLambertMaterial({color:0x8a2a22})); bl.position.set(x0+1.15,0.57,z0+0.6); S[11].add(bl);
+  var tb=new THREE.Mesh(new THREE.BoxGeometry(1.1,0.08,0.7),new THREE.MeshLambertMaterial({color:0x7a5634})); tb.position.set(0.3,0.78,z0+1.4); S[11].add(tb);
+  [[-0.2,-0.25],[0.8,-0.25],[-0.2,0.25],[0.8,0.25]].forEach(function(q){ var lg=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.75,0.07),new THREE.MeshLambertMaterial({color:0x5a3c22})); lg.position.set(q[0],0.38,z0+1.4+q[1]); S[11].add(lg); });
+  // collision: four walls, with the doorway open. Turned only in quarter turns, so the boxes stay square to the world
+  c.cols=[]; var segs=[[x0-0.2,-0.55,z1-0.2,z1+0.2],[0.55,x1+0.2,z1-0.2,z1+0.2],[x0-0.2,x1+0.2,z0-0.2,z0+0.2],[x0-0.2,x0+0.2,z0,z1],[x1-0.2,x1+1.0,z0,z1]];
+  segs.forEach(function(q){ var a=[[q[0],q[2]],[q[1],q[3]]].map(function(v){ var cs=Math.cos(c.ry), sn=Math.sin(c.ry); return [c.x+v[0]*cs+v[1]*sn,c.z-v[0]*sn+v[1]*cs]; });
+    var o={x0:Math.min(a[0][0],a[1][0]),x1:Math.max(a[0][0],a[1][0]),z0:Math.min(a[0][1],a[1][1]),z1:Math.max(a[0][1],a[1][1]),h:0}; o.ox0=o.x0; o.ox1=o.x1; cols.push(o); c.cols.push(o); });
+  // the work spot: stand anywhere around it and press E
+  c.thing={x:c.x,z:c.z,r:6.5,label:function(){ return cabinLabel(c); },go:function(){ cabinWork(c); }}; things.push(c.thing);
+  showCabin(c,false); }
+function showCabin(c,anim){ for(var s=0;s<=11;s++){ var on=s<=c.stage; if(on&&!c.S[s].visible&&anim){ c.S[s].position.y=0.6; c.drop=c.S[s]; } c.S[s].visible=on; }
+  var wh=c.stage>=1?(Math.min(c.stage,9)*CAB.h+0.2+(c.base-c.gmin)):0; c.cols.forEach(function(o){ o.h=wh>0?wh:0.01; o.x0=wh>0?o.ox0:9e3; o.x1=wh>0?o.ox1:9e3; }); }   // no walls yet: nothing to bump into
+function cabinLabel(c){ if(FORM==='bird')return null; var st=c.stage;
+  if(st>=11)return isNight?'Sleep in your cabin till dawn':null;
+  var cost=CAB_COST[st+1], what=st<9?'Lay course '+(st+1)+' of 9':st===9?'Raise the gable ends and the ridge pole':'Put on the roof, hang the door, set the chimney';
+  return what+' — '+cost+' logs'+(LOGS<cost?' (you have '+LOGS+')':''); }
+function cabinWork(c){ var st=c.stage;
+  if(st>=11){ if(isNight){ clearZombies(); skipTo(0.27); isNight=false; hp=100; toast('You bank the fire, bar the door of your own cabin, and sleep like a stone. Dawn.',5); } return; }
+  var cost=CAB_COST[st+1]; if(LOGS<cost){ toast('Not enough logs. Fell pines and cedars up in the Wildcat Hills, north-west of town: a pine gives four logs, a cedar two.',5); return; }
+  setLogs(LOGS-cost); c.stage++; showCabin(c,true); saveLocal(); netSend({t:'cabin',c:{id:c.id,x:c.x,z:c.z,ry:c.ry,stage:c.stage}});
+  for(var i=0;i<4;i++){ noise(0.09,0.3,700,'bandpass',i*0.22); tone(130,0.1,'sine',0.2,i*0.22,90); }
+  toast(c.stage<9?'You notch the logs and drop them into place. Course '+c.stage+' of 9.':c.stage===9?'The walls are up, chinked tight. Next the gables and ridge pole.':c.stage===10?'Gable ends and ridge pole up. One more step: the roof.':'Shakes on the roof, the door hung, smoke curling from the chimney. Your cabin is finished. Sleep here any night.',4); }
+function addCabin(o){ if(CABINS[o.id]){ var c0=CABINS[o.id]; if(o.stage>c0.stage){ c0.stage=o.stage; showCabin(c0,true); } return; }
+  var c={id:o.id,x:o.x,z:o.z,ry:o.ry,stage:o.stage|0}; CABINS[o.id]=c; buildCabin(c); }
+function layCabin(){ if(mode!=='play'||zmode||!started)return; if(FORM==='bird'){ toast('A hawk builds nests, not cabins.',2.5); return; }
+  if(mount||boat.on){ toast('Climb down first.',2); return; }
+  var ry=Math.round(P.yaw/(PI/2))*(PI/2), cx=P.x-Math.sin(ry)*5.6, cz=P.z-Math.cos(ry)*5.6;   // just ahead of you, with the door facing you
+  var cs=Math.cos(ry), sn=Math.sin(ry), ok=true, gmin=1e9, gmax=-1e9;
+  [[-3.6,-3.2],[3.6,-3.2],[-3.6,3.2],[3.6,3.2],[0,0]].forEach(function(q){ var x=cx+q[0]*cs+q[1]*sn, z=cz-q[0]*sn+q[1]*cs, y=groundH(x,z); gmin=Math.min(gmin,y); gmax=Math.max(gmax,y);
+    if(inTown(x,z)||waterDepth(x,z)>0||riverDist(x,z)<6)ok=false; if(forest.grid[Math.floor(x/10)+','+Math.floor(z/10)]&&P.z>830&&P.x<-130){ var L=forest.grid[Math.floor(x/10)+','+Math.floor(z/10)]; L.forEach(function(t){ if(Math.hypot(t[0]-x,t[1]-z)<3)ok=false; }); } });
+  if(!ok){ toast('Not here: a cabin needs open ground, out of town and clear of water and standing trees.',4); return; }
+  if(gmax-gmin>1.6){ toast('Too steep here for a cabin. Find flatter ground.',3); return; }
+  for(var k in CABINS){ if(Math.hypot(CABINS[k].x-cx,CABINS[k].z-cz)<16){ toast('Too close to another cabin.',3); return; } }
+  var id='c'+Date.now().toString(36)+((Math.random()*1296)|0).toString(36);
+  addCabin({id:id,x:+cx.toFixed(2),z:+cz.toFixed(2),ry:ry,stage:0}); saveLocal(); netSend({t:'cabin',c:{id:id,x:+cx.toFixed(2),z:+cz.toFixed(2),ry:ry,stage:0}});
+  noise(0.3,0.2,500,'bandpass'); toast('You pace it out and set the stone footings and sill logs: a cabin site, 21 by 16 feet. Walk around it and press E to lay the walls, a course at a time. It takes 26 logs all told.',7); }
+function updateWoodsman(dt){
+  if(treeThing.cool>0)treeThing.cool-=dt; nearTree(); updateFelling(dt);
+  var glowOn=isNight?1:0;
+  for(var k in CABINS){ var c=CABINS[k]; if(c.drop){ c.drop.position.y=Math.max(0,c.drop.position.y-dt*2.2); if(c.drop.position.y<=0){ c.drop=null; noise(0.15,0.25,240,'lowpass'); } }
+    if(c.stage>=11){ c.hearth.material=glowOn?hearthLit:hearthGlow;
+      if(!c.smoke){ c.smoke=[]; for(var q=0;q<6;q++){ var sm=new THREE.Mesh(new THREE.SphereGeometry(0.35,6,5),new THREE.MeshLambertMaterial({color:0xb8b4ac,transparent:true,opacity:0.4,depthWrite:false})); c.g.add(sm); c.smoke.push({m:sm,t:q/6}); } }
+      c.smoke.forEach(function(sm){ sm.t=(sm.t+dt*0.12)%1; var u=sm.t; sm.m.position.set(CAB.L/2+0.5+u*1.2,CAB.courses*CAB.h+CAB.rise+0.9+u*4.5,u*0.6); sm.m.scale.setScalar(0.6+u*2.2); sm.m.material.opacity=0.42*(1-u); }); } }   // smoke curling from the chimney
+  winGlow.emissiveIntensity+=(glowOn*0.9-winGlow.emissiveIntensity)*Math.min(1,dt*0.5); }
+var hearthLit=new THREE.MeshBasicMaterial({color:0xff8a3a});
+(function(){ if(!localWorld)return; try{ (localStorage.getItem('dg_chopped')||'').split(',').forEach(function(id){ if(id)hideTree(id); });
+  JSON.parse(localStorage.getItem('dg_cabins')||'[]').forEach(addCabin); }catch(e){} })();
+function netWoods(m){ if(m.t==='welcome'){ (m.chopped||[]).forEach(hideTree); (m.cabins||[]).forEach(addCabin); }
+  else if(m.t==='chop')hideTree(m.id); else if(m.t==='cabin'&&m.c)addCabin(m.c); }
+/* ======================================================================================================
+   SANDWORMS of the outer ranges. Out past the edges of the Territory they breach and dive on the horizon.
+   Ride out into the outer ranges and the ground starts to hum, then to shake, and something comes at you
+   under the sand. Stay out there and it takes you. Get back inside in time and it surfaces behind you.
+   A hawk flying high enough is out of its reach.
+   ====================================================================================================== */
+var WORM_EDGE={x0:-605,x1n:555,x1s:635,z0:-345,z1:1305};   // inside this is safe; between here and the world's edge is the outer range
+function wormDanger(){ var x1=P.z>SOUTH0?WORM_EDGE.x1s:WORM_EDGE.x1n;
+  return Math.max(WORM_EDGE.x0-P.x,P.x-x1,WORM_EDGE.z0-P.z,P.z-WORM_EDGE.z1,0); }   // how far out past the line you are, in metres
+function makeWorm(R0,N){   // a ringed, segmented body, sandy ochre with rust plates, a round maw ringed with hooked teeth
+  var g=new THREE.Group(), segs=[], ochre=new THREE.MeshLambertMaterial({color:0xc49656,fog:false}), rust=new THREE.MeshLambertMaterial({color:0x8a4e2c,fog:false}),
+    pale=new THREE.MeshLambertMaterial({color:0xd8b47a,fog:false}), maw=new THREE.MeshBasicMaterial({color:0x1a0806,fog:false}), gum=new THREE.MeshLambertMaterial({color:0x8a2e2a,fog:false}), tooth=new THREE.MeshLambertMaterial({color:0xece2c6,fog:false});
+  for(var i=0;i<N;i++){ var taper=i<2?0.9+i*0.05:i>N-8?Math.max(0.25,(N-i)/8):1, r=R0*taper, s=new THREE.Group();
+    var body=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.96,R0*0.95,14),i%3===0?rust:ochre); s.add(body);
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(r*1.01,R0*0.07,6,16),i%3===0?ochre:pale); ring.rotation.x=PI/2; ring.position.y=R0*0.45; s.add(ring);
+    if(i===0){ var m=new THREE.Mesh(new THREE.CircleGeometry(r*0.82,16),maw); m.rotation.x=-PI/2; m.position.y=R0*0.48; s.add(m);
+      var gr=new THREE.Mesh(new THREE.TorusGeometry(r*0.86,R0*0.12,6,18),gum); gr.rotation.x=PI/2; gr.position.y=R0*0.5; s.add(gr);
+      for(var t=0;t<14;t++){ var a=t/14*PI*2, th=new THREE.Mesh(new THREE.ConeGeometry(R0*0.09,R0*0.55,5),tooth); th.position.set(Math.cos(a)*r*0.78,R0*0.62,Math.sin(a)*r*0.78); th.rotation.set(Math.sin(a)*0.9,0,-Math.cos(a)*0.9); s.add(th); } }   // teeth hooked in toward the throat
+    g.add(s); segs.push(s); }
+  g.visible=false; scene.add(g); return {g:g,segs:segs,R:R0,on:false,t:0,dur:0}; }
+var wormFar=makeWorm(10,40), wormNear=makeWorm(3.4,30), wormUp=new THREE.Vector3(0,1,0), wq=new THREE.Vector3(), wq2=new THREE.Vector3();
+var WORM={far:{next:rnd(8,20)},hum:0,heat:0,warned:false,humT:0,grabbed:false,missT:0};
+// a breach: the body rises out of the sand on an arc and dives back in, each ring following the head along the same path
+function wormArc(w,u,out){ var s=clamp(u,0,1); out.set(w.ox+w.dx*w.len*s,w.oy+Math.sin(s*PI)*w.hgt-w.R*1.2,w.oz+w.dz*w.len*s); return out; }
+function startBreach(w,x,z,ang,len,hgt,dur){ w.ox=x; w.oz=z; w.oy=groundH(x,z); w.dx=Math.sin(ang); w.dz=Math.cos(ang); w.len=len; w.hgt=hgt; w.dur=dur; w.t=0; w.on=true; w.g.visible=true; w.sprayed=0; }
+function stepWorm(w,dt){ if(!w.on)return; w.t+=dt; var head=w.t/w.dur*1.55, gap=w===wormFar?0.03:0.045;
+  for(var i=0;i<w.segs.length;i++){ var u=head-i*gap, s=w.segs[i]; if(u<0||u>1){ s.visible=false; continue; } s.visible=true;
+    wormArc(w,u,wq); wormArc(w,u+0.01,wq2); wq2.sub(wq).normalize(); s.position.copy(wq); s.quaternion.setFromUnitVectors(wormUp,wq2); }
+  if(w.sprayed===0&&head>0.02){ w.sprayed=1; tmpV.set(w.ox,w.oy+1,w.oz); burst(tmpV,0xc8a06a,18,w===wormFar?14:8); }
+  if(w.sprayed===1&&head>1){ w.sprayed=2; tmpV.set(w.ox+w.dx*w.len,w.oy+1,w.oz+w.dz*w.len); burst(tmpV,0xc8a06a,18,w===wormFar?14:8); }
+  if(head-w.segs.length*gap>1.02){ w.on=false; w.g.visible=false; } }
+function updateWorms(dt){
+  // out on the horizon, now and then
+  WORM.far.next-=dt;
+  if(WORM.far.next<=0&&!wormFar.on){ WORM.far.next=rnd(25,60);
+    for(var k=0;k<12;k++){ var a=rnd(0,PI*2), d=rnd(520,1050), x=P.x+Math.sin(a)*d, z=P.z+Math.cos(a)*d;
+      var x1=z>SOUTH0?WORM_EDGE.x1s:WORM_EDGE.x1n; if(x>WORM_EDGE.x0-60&&x<x1+60&&z>WORM_EDGE.z0-60&&z<WORM_EDGE.z1+60)continue;   // only out past the edge
+      startBreach(wormFar,x,z,a+PI/2+rnd(-0.6,0.6),rnd(140,220),rnd(45,80),rnd(9,13));
+      var dd=Math.hypot(x-P.x,z-P.z); noise(3.5,clamp(0.25-dd/5000,0.02,0.12),90,'lowpass'); break; } }
+  stepWorm(wormFar,dt); stepWorm(wormNear,dt);
+  // too far out: it hunts you
+  var out=wormDanger(), reach=FORM==='bird'&&P.y-P.gh>45, live=mode==='play'&&!zmode&&started&&!WORM.grabbed;
+  if(out>0&&live&&!reach){ WORM.heat+=dt*(1+out/40); if(!WORM.warned){ WORM.warned=true; toast('The ground hums under you. Something big is moving down there in the sand. Get back toward town.',6); } }
+  else { if(WORM.heat>3&&live&&out<=0&&!wormNear.on){ var ba=Math.atan2(P.x,P.z); startBreach(wormNear,P.x+Math.sin(ba)*30,P.z+Math.cos(ba)*30,ba+PI/2,60,22,4.5); toast('It breaks the surface right where you were, and dives again.',4); }
+    WORM.heat=Math.max(0,WORM.heat-dt*(out>0?0.3:2)); if(out<=0&&WORM.heat<=0)WORM.warned=false; }
+  var heat=WORM.heat;
+  if(heat>0.5){ WORM.humT-=dt; if(WORM.humT<=0){ WORM.humT=0.7; noise(0.9,clamp(heat*0.025,0.02,0.22),70,'lowpass'); if(heat>3)tone(38,0.8,'sine',clamp(heat*0.02,0,0.18)); }
+    kickOff+=Math.sin(T*40)*0.0015*Math.min(heat,6); }
+  if(heat>2&&R()<dt*heat*0.8){ var sa=Math.atan2(P.x,P.z), sd=Math.max(6,40-heat*5); tmpV.set(P.x+Math.sin(sa)*sd+rnd(-4,4),groundH(P.x,P.z)+0.3,P.z+Math.cos(sa)*sd+rnd(-4,4)); burst(tmpV,0xc8a06a,4,2); }   // the sand boils, closer and closer
+  if(heat>7&&live&&!reach){ WORM.grabbed=true; var ga=rnd(0,PI*2); startBreach(wormNear,P.x-Math.sin(ga)*2,P.z-Math.cos(ga)*2,ga,50,26,4.5);
+    noise(2.2,0.5,120,'lowpass'); tone(55,2.0,'sawtooth',0.2,0,30); tone(90,1.5,'square',0.08,0.2,40);
+    toast('The sand opens under you. It comes up out of the ground and swallows you whole.',5);
+    setTimeout(function(){ knockedOut(); WORM.heat=0; },900);
+    setTimeout(function(){ WORM.grabbed=false; WORM.warned=false; toast('It spat you back out, somewhere near town. Don\'t go that far out again.',5); },6200); } }
+
 /* ---------- main loop ---------- */
 var last=performance.now(), T=0, blurNow=-1, promptNow='', hintNow='';
 function swing(p,ph,amp){ p.legL.rotation.x=Math.sin(ph)*amp; p.legR.rotation.x=-Math.sin(ph)*amp; p.armL.rotation.x=-Math.sin(ph)*amp*0.8; p.armR.rotation.x=Math.sin(ph)*amp*0.8; }
@@ -4182,6 +4513,7 @@ function frame(now){
           P.yaw+=clamp(ease2,-cap,cap); } } }
     else recT=0;
     var il=Math.hypot(ix,iz), run=!aim&&(keys.ShiftLeft||keys.ShiftRight||pad.run||runK), top=(zmode?6.2:boat.on?(run?6.2:3.6):mount?(mg.game==='rodeo'||(mg.st==='count'&&mg.game==='barrels')?0:mount.bison?(run?17:7):(run?34:11)):(run?10.5:5)*(holst?1.08:1))*(aim?0.4:1);
+    if(!mount&&!boat.on&&!zmode)top*=formSpeed(run);   // Bigfoot runs faster; a hawk on the ground only hops
     if(il===0)runK=false;
     if(!boat.on){ var wdN=waterDepth(P.x,P.z); if(wdN>0.05)top*=1-0.55*clamp(wdN/1.1,0,1); }
     if(il>1){ ix/=il; iz/=il; } ix*=top; iz*=top;
@@ -4196,11 +4528,13 @@ function frame(now){
     gh=Math.max(gh,blockFloor(P.x,P.z,P.y,mount?0.45:0.28)); P.gh=gh; var onG=P.y<=gh+0.02;
     if(can&&!boat.on&&(keys.Space||pad.jump)&&onG){ onG=false;
       if(mount){ P.vy=9.4+Math.min(1.8,Math.hypot(P.vx,P.vz)*0.06); noise(0.12,0.25,300); if(!jumpTold){ jumpTold=true; toast('Hup! At a gallop he will clear the corral fence and the water troughs.',3.5); } } else P.vy=5; }
+    if(FORM==='bigfoot'&&P.vy===5)P.vy=7.2; if(FORM==='bird'&&P.vy===5)P.vy=0;
     P.vy-=(mount?24:16)*dt; P.y+=P.vy*dt;
     if(boat.on){ P.y=WL+0.12+Math.sin(T*1.3)*0.04; P.vy=0; onG=true; }
     if(P.y<gh){ if(mount&&P.vy<-5){ noise(0.14,0.4,220); noise(0.07,0.3,420,'lowpass',0.07); tone(70,0.12,'sine',0.2); } P.y=gh; P.vy=0; }
+    if(FORM==='bird'&&!mount&&!boat.on)birdFly(dt,can);
     var spd=Math.hypot(P.vx,P.vz);
-    P.eye+=((mode==='camp'?1.12:boat.on?0.95:mount?2.95:1.7)-P.eye)*Math.min(1,dt*(mode==='camp'?4:8));
+    P.eye+=((mode==='camp'?1.12:boat.on?0.95:mount?2.95:FORM==='bigfoot'?2.6:FORM==='bird'?0.35:1.7)-P.eye)*Math.min(1,dt*(mode==='camp'?4:8));
     if(mount){ animHorse(mount,spd,dt,true,!onG&&P.y>gh+0.05,P.vy); bob=mount.bob*0.9;
       mount.g.position.set(P.x,P.y,P.z); mount.g.rotation.y=P.head+PI; }
     else if(boat.on){ bob=0; }
@@ -4228,7 +4562,7 @@ function frame(now){
       cc.x+=(wx3-cc.x)*kq; cc.y+=(wy3-cc.y)*kq; cc.z+=(wz3-cc.z)*kq;
       camera.position.set(cc.x,cc.y,cc.z); camera.lookAt(mxc,gy+0.95,mzc); }
     else if(tpNow){ // chase camera: straight behind and above, so the whole character is in view under the crosshair
-      var cpt=Math.cos(camera.rotation.x), tfx=-Math.sin(camera.rotation.y)*cpt, tfy=Math.sin(camera.rotation.x), tfz=-Math.cos(camera.rotation.y)*cpt, TD=Math.max(3.4,tpZoom+(mount?2:-2.6));   // on foot the camera sits closer in than on horseback
+      var cpt=Math.cos(camera.rotation.x), tfx=-Math.sin(camera.rotation.y)*cpt, tfy=Math.sin(camera.rotation.x), tfz=-Math.cos(camera.rotation.y)*cpt, TD=Math.max(FORM==='bird'?2.6:3.4,tpZoom+(mount?2:FORM==='bird'?-4.8:-2.6));   // on foot the camera sits closer in than on horseback
       tmpV.set(-tfx*TD,-tfy*TD+0.7+TD*0.2,-tfz*TD); var tl=tmpV.length(); tmpV.multiplyScalar(1/tl);
       camRay.set(camera.position,tmpV); camRay.far=tl; var chits=camRay.intersectObjects(blockers,false); if(chits.length&&chits[0].distance<tl)tl=Math.max(2.2,chits[0].distance-0.3);
       camera.position.addScaledVector(tmpV,tl); if(camera.position.y<0.5)camera.position.y=0.5; tpDist=tl;
@@ -4276,7 +4610,7 @@ function frame(now){
       if(spinT<=0)endTrick(); }
     if(fireQ&&!holst&&holstP<=0.05){ fireQ=false; shoot(); }
     hip.position.set(P.x,P.y+(P.eye-1.7),P.z); hip.rotation.y=P.head; hipLegs.visible=!mount&&mode!=='camp'&&!boat.on;
-    updateAvatar(dt,spd,run);
+    updateAvatar(dt,spd,run); updateForms(dt,spd,run);
     if(G.cylG)G.cylG.rotation.z+=(G.spin-G.cylG.rotation.z)*Math.min(1,dt*18);
     for(var si=0;si<smokes.length;si++){ var sm=smokes[si]; if(sm.life>0){ sm.life-=dt; var sf=1-sm.life/sm.max; sm.v.multiplyScalar(Math.exp(-2.2*dt)); sm.m.position.addScaledVector(sm.v,dt); sm.m.position.y+=0.25*dt; sm.m.scale.setScalar(0.6+sf*5.5); sm.m.material.opacity=0.42*(1-sf); if(sm.life<=0)sm.m.visible=false; } }
     if(flashT>0){ flashT-=dt; if(flashT<=0){ flash.visible=false; tracer.visible=false; } }
@@ -4292,7 +4626,7 @@ function frame(now){
     for(i=0;i<parts.length;i++){ var q=parts[i]; if(q.life>0){ q.life-=dt; q.v.y-=9*dt; q.m.position.addScaledVector(q.v,dt); if(q.life<=0||q.m.position.y<0)q.m.visible=false,q.life=0; } }
     for(i=0;i<weeds.length;i++){ var w=weeds[i]; w.position.x+=w.userData.s*(0.5+wind*0.75)*dt; w.position.y=0.7+Math.abs(Math.sin(T*2+w.userData.ph))*0.5; w.rotation.z-=w.userData.s*(0.5+wind*0.75)*dt; if(w.position.x>260){ w.position.x=-200; w.position.z=rnd(-140,140); } }
     for(i=0;i<walkers.length;i++){ var k=walkers[i]; if(zmode||k.scared)continue; k.z+=k.dir*k.s*dt; if(k.z>k.b)k.dir=-1; if(k.z<k.a)k.dir=1; k.g.position.set(k.x,0,k.z); k.g.rotation.y=k.dir>0?0:PI; swing(k.g.userData.p,T*5+i,0.5); }
-    updateCorral(dt); updateSpooks(dt); updateLegends(dt); updateTrip(dt); updateBuild(dt); updateNet(dt); updateMeteors(dt); updateUFO(dt); updateSouthSpooks(dt); updateMinigames(dt); updateForest(dt); updateCryptids(dt);
+    updateCorral(dt); updateSpooks(dt); updateLegends(dt); updateTrip(dt); updateBuild(dt); updateNet(dt); updateMeteors(dt); updateUFO(dt); updateSouthSpooks(dt); updateMinigames(dt); updateForest(dt); updateCryptids(dt); updateWoodsman(dt); updateWorms(dt);
     for(i=0;i<doors.length;i++){ var d=doors[i], near=Math.abs(P.z-10)<2&&Math.abs(P.x+8)<2.2, want2=near?(P.vx<0?-1:1)*1.25*d.dir*-1:0; d.a+=(want2-d.a)*Math.min(1,dt*6); d.g.rotation.y=d.a; }
     barkeep.rotation.y=Math.atan2(P.x-barkeep.position.x,P.z-barkeep.position.z);
     if(duel.state==='idle'&&duel.down<=0&&Math.hypot(P.x-bart.position.x,P.z-bart.position.z)<9) bart.rotation.y=Math.atan2(P.x-bart.position.x,P.z-bart.position.z);

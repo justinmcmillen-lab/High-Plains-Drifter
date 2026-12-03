@@ -85,6 +85,25 @@ East of the ranch is a rodeo arena with three mini games: the bison rodeo (stay 
 
 Wild bison can be ridden too: walk up to one and press E. The Wildcat Hills pine forest is south-west of Gering.
 
+## Logs and cabins
+
+Up in the Wildcat Hills forest, walk up to a pine or a cedar and press **E** to swing the axe: six swings fell a pine, four a cedar. It creaks, topples away from you and crashes down, leaving a stump, and you buck it into logs (four from a pine, two from a cedar).
+
+Press **L** out in open country to stake out a log cabin just ahead of you, with its door facing you. It needs open, fairly level ground, out of town and clear of water and trees. Then walk around the site and press **E** to raise it: nine courses of notched logs with chinking between them (two logs each), then the gable ends and ridge pole (four), then the shake roof, door, windows and stone chimney (four). 26 logs all told. A finished cabin has a bunk, a table and a hearth; its windows glow and its chimney smokes, and you can sleep there till dawn. On a shared server, felled trees and cabins are shared by everyone and kept between visits.
+
+## Bigfoot and the hawk
+
+Choose who rides in on the start screen, or press **K** to change.
+
+- **Bigfoot** stands eight feet tall, runs faster, jumps higher and takes half the damage, but carries no guns: click to swipe. He shoves a tree over in two goes.
+- **A red-tailed hawk** really flies. Space takes off and flaps, you fly where you look, W speeds up, S slows down, Shift dives and A / D carve a turn. Glide in slowly to land. Nothing on the ground can hurt you while you're in the air. The chase camera (T) shows the hawk.
+
+Other players on a shared server still see you as a cowboy.
+
+## Sandworms
+
+Out past the edges of the Territory, huge sandworms breach and dive on the horizon. Wander into the outer ranges and the ground starts to hum and then to shake as one comes for you under the sand. Get back toward town in time and it surfaces behind you; stay out there and it takes you whole, and you come to on the sheriff's porch. A hawk flying high enough is out of reach.
+
 ## Music
 
 Every note is played live by the game on a synthesized piano and a synthesized classical guitar, with no audio files.

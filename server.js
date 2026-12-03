@@ -16,6 +16,8 @@ let world = { blocks: {}, scores: {}, startDay: 0.34, startedAt: Date.now() };
 try { const w = JSON.parse(fs.readFileSync(WORLD, 'utf8')); if (w && w.blocks) world = Object.assign(world, w); } catch (e) {}
 let dirty = false;
 if (!world.scores) world.scores = {};
+if (!world.chopped) world.chopped = {};   // trees felled in the Wildcat Hills
+if (!world.cabins) world.cabins = {};     // log cabins people have raised
 // mini-game records: lower is better for the barrels and the cans, higher for the bison rodeo
 const GAMES = { barrels: { n: 'Barrel race', low: true, min: 5, max: 90 }, cans: { n: 'Tin-can shootout', low: true, min: 1, max: 120 }, rodeo: { n: 'Bison rodeo', low: false, min: 0, max: 8 } };
 function addScore(name, g, v) {
@@ -90,7 +92,7 @@ function handle(c, m) {
     c.name = String(m.name || 'Stranger').replace(/[^\w .'\-]/g, '').trim().slice(0, 20) || 'Stranger'; c.hat = (m.hat | 0) & 15;
     const blocks = Object.keys(world.blocks).map(k => { const p = k.split(',').map(Number); p.push(world.blocks[k]); return p; });
     const players = [...clients.values()].filter(o => o !== c && o.name).map(o => ({ id: o.id, name: o.name, hat: o.hat, st: o.st }));
-    send(c, { t: 'welcome', id: c.id, blocks, players, scores: world.scores, time: clock(), server: require('os').hostname() });
+    send(c, { t: 'welcome', id: c.id, blocks, players, scores: world.scores, time: clock(), chopped: Object.keys(world.chopped), cabins: Object.values(world.cabins), server: require('os').hostname() });
     others(c, { t: 'join', id: c.id, name: c.name, hat: c.hat }); log(c.name + ' joined (' + clients.size + ' online)'); return;
   }
   if (!c.name) return;
@@ -113,6 +115,14 @@ function handle(c, m) {
     const days = world.startDay + (Date.now() - world.startedAt) / 1000 / DAY_SECONDS;
     let target = Math.floor(days) + m.d; if (target < days) target += 1;
     if (target - days <= 0.8) { world.startDay = target; world.startedAt = Date.now(); dirty = true; everyone({ t: 'time', time: clock() }); }
+  } else if (m.t === 'chop' && typeof m.id === 'string' && /^[pc]\d{1,4}$/.test(m.id)) {   // a tree came down
+    if (world.chopped[m.id]) return; world.chopped[m.id] = 1; dirty = true; others(c, { t: 'chop', id: m.id });
+  } else if (m.t === 'cabin' && m.c && typeof m.c.id === 'string' && m.c.id.length <= 24 && [m.c.x, m.c.z, m.c.ry].every(num) && Number.isInteger(m.c.stage)) {   // a cabin staked out or raised another course
+    const k = m.c, old = world.cabins[k.id];
+    if (k.stage < 0 || k.stage > 11 || Math.abs(k.x) > 2000 || Math.abs(k.z) > 2000) return;
+    if (!old && Object.keys(world.cabins).length >= 200) return;
+    if (old && k.stage < old.stage) return;
+    world.cabins[k.id] = { id: k.id, x: k.x, z: k.z, ry: k.ry, stage: k.stage }; dirty = true; others(c, { t: 'cabin', c: world.cabins[k.id] });
   } else if (m.t === 'chat' && typeof m.msg === 'string') {
     const now = Date.now(); if (now - c.chatT < 700) return; c.chatT = now;
     const msg = m.msg.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 140); if (msg) { everyone({ t: 'chat', id: c.id, name: c.name, msg }); log(c.name + ': ' + msg); }
