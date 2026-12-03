@@ -1097,7 +1097,7 @@ function musToggle(){ mus.on=!mus.on; try{ localStorage.setItem('dg_music',mus.o
 function updateMusic(dt){
   if(!AC||AC.state!=='running'||!started)return;
   musInit(); if(!mus.out)return;
-  var now=AC.currentTime, night=Math.sin((dayTime-0.25)*PI*2)<-0.08;
+  var now=AC.currentTime, night=Math.sin(solarA(dayTime))<-0.08;
   phraseTick(now); wanderPhrases(dt); guitaristTick(now);
   if(!mus.themeDone&&!mus.doom&&!(hp>0&&hp<=25)){ if(!mus.ph)startPhrase(themeSong(),true); if(mus.ph&&mus.ph.hold)return; }   // the game opens with the theme on guitar; the professor starts after
   if(mus.song<0){ mus.night=night; mus.song=musPick(); mus.start=now+1; }
@@ -2049,7 +2049,7 @@ function knockedOut(){ musDoom(2); setAim(false); mode='passout'; $('fade').styl
     $('fade').style.opacity=0; mode='play'; toast('You come to at sunrise on the sheriff\'s porch. The doc'+(f?' took $'+f+' for the stitches.':' stitched you up for free.'),6); },2600); }
 function howl(){ tone(420,1.6,'sine',0.05,0,760); tone(760,1.3,'sine',0.045,1.5,470); }
 function updateNight(dt){
-  var night=Math.sin((dayTime-0.25)*PI*2)<-0.08;
+  var night=Math.sin(solarA(dayTime))<-0.08;
   if(night!==isNight){ isNight=night;
     if(night){ zSpawn=5; howl(); toast(nightSeen?'Night falls again. Here they come.':'The sun is down. Something is shuffling out of the graveyard dust…',5); nightSeen=true; playPhrase('nightfall'); }
     else { var any=false; zombies.forEach(function(z){ if(z.alive){ any=true; z.alive=false; z.dead=1.6; tmpV.set(z.x,1.2,z.z); puff(tmpV,vU.set(0,1,0),3); } }); if(nightSeen){ toast(any?'Sunrise. The dead crumble where they stand.':'Sunrise. You made it through the night.',4); playPhrase('sunrise'); } } }
@@ -3971,10 +3971,45 @@ $('go').addEventListener('click',function(){ begin(true); });
 var dayTime=0.34, dayCount=0, moonP=0.36, cDay=new THREE.Color(0x8ec5e8), cDusk=new THREE.Color(0xf2a15a), cNight=new THREE.Color(0x0d1430),
     cGrey=new THREE.Color(0x6e757f), cGreyN=new THREE.Color(0x14161f), cDustC=new THREE.Color(0xb98f55), sky=new THREE.Color(), tc=new THREE.Color(), dayF=1;
 var sunDir={x:0,y:1,z:0};
+/* the sun's angle through the day. It slows right down near the horizon, so sunrise, sunset and the golden hours
+   on either side last about two and a half times as long, and makes the time up through midday and midnight.
+   Day and night are still the same length overall, so the server's clock doesn't change. */
+function solarA(t){ var a=(t-0.25)*PI*2; return a-0.3*Math.sin(2*a); }
+/* the sky: a dome with a real gradient. Deep blue overhead, a lit horizon, a warm side toward the sun, the pink band
+   of twilight above the horizon, and a glow around the sun itself. Colours change with how high the sun is. */
+var skyDome=(function(){
+  var u={ top:{value:new THREE.Color()}, hor:{value:new THREE.Color()}, warm:{value:new THREE.Color()}, warmK:{value:0},
+    band:{value:new THREE.Color(0xe890a8)}, bandK:{value:0}, glowC:{value:new THREE.Color()}, glow:{value:0}, sunD:{value:new THREE.Vector3(0,1,0)} };
+  var m=new THREE.ShaderMaterial({ uniforms:u, side:THREE.BackSide, depthWrite:false, fog:false,
+    vertexShader:'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader:[
+      'uniform vec3 top,hor,warm,band,glowC,sunD; uniform float warmK,bandK,glow; varying vec3 vD;',
+      'void main(){ vec3 d=normalize(vD); float h=d.y, hh=clamp(h,0.0,1.0);',
+      '  vec3 c=mix(hor,top,pow(hh,0.45));',
+      '  c=mix(c,band,bandK*exp(-pow((h-0.13)/0.1,2.0)));',
+      '  vec2 hz=normalize(d.xz+vec2(1e-5)), sz=normalize(sunD.xz+vec2(1e-5)); float az=max(dot(hz,sz),0.0);',
+      '  c=mix(c,warm,warmK*az*az*exp(-max(h,0.0)*4.0));',
+      '  float sd=max(dot(d,sunD),0.0); c+=glowC*glow*(pow(sd,5.0)*0.3+pow(sd,40.0)*0.55+pow(sd,400.0)*0.6);',
+      '  if(h<0.0) c=mix(c,hor,clamp(-h*8.0,0.0,1.0));',
+      '  gl_FragColor=vec4(c,1.0); }'].join('\n') });
+  var dm=new THREE.Mesh(new THREE.SphereGeometry(950,40,24),m); dm.frustumCulled=false; dm.renderOrder=-10; skyG.add(dm);
+  return u; })();
+// colour keys by sun height (sine of its altitude): night, deep twilight, afterglow, sunset, golden hour, afternoon, midday
+var SKYK=[-0.3,-0.12,-0.03,0.04,0.2,0.42,0.7],
+  SKY_TOP =[0x0b1230,0x141d48,0x2a2f68,0x3d4f96,0x5a7fc0,0x4f8fd2,0x4a8fd6],
+  SKY_HOR =[0x101a3a,0x2a2a5a,0xa05068,0xff8a48,0xffbf78,0xb9d8ee,0xa9d4ef],
+  SKY_WARM=[0x101a3a,0x5a3060,0xe0603a,0xff6a2a,0xffb060,0xc8def0,0xa9d4ef],
+  SKY_WARMK=[0,0.5,0.9,1,0.8,0.25,0], SKY_BAND=[0,0.25,0.55,0.45,0.15,0,0], SKY_GLOW=[0,0.15,0.55,1,0.9,0.6,0.5],
+  SKY_GLOWC=[0xff9a60,0xff9a60,0xffa060,0xffb070,0xffd890,0xfff0c8,0xfff4d8];
+var skA=new THREE.Color(), skB=new THREE.Color();
+function skyKey(k,arr,out){ var i=0; while(i<SKYK.length-2&&k>SKYK[i+1])i++; var f=clamp((k-SKYK[i])/(SKYK[i+1]-SKYK[i]),0,1); f=f*f*(3-2*f);
+  if(out){ skA.setHex(arr[i]); skB.setHex(arr[i+1]); return out.copy(skA).lerp(skB,f); } return arr[i]+(arr[i+1]-arr[i])*f; }
+var cGold=new THREE.Color(0xffa850), cEmber=new THREE.Color(0xff7a38), cSunW=new THREE.Color(0xfff0d0), cHemiW=new THREE.Color(0xffcf9a), cHemiD=new THREE.Color(0xfff1d6),
+  cCloudGold=new THREE.Color(0xffb88a), cCloudDusk=new THREE.Color(0x8a6a9a);
 function updateSky(dt){
   var pd=dayTime; dayTime=(dayTime+dt/540)%1; if(dayTime<pd)dayCount++;
   moonP=(moonP+dt/540/8)%1;
-  var a=(dayTime-0.25)*PI*2, k=Math.sin(a);
+  var a=solarA(dayTime), k=Math.sin(a);
   dayF=clamp((k+0.08)/0.4,0,1); dayF=dayF*dayF*(3-2*dayF);
   var dusk=clamp(1-Math.abs((k-0.05)/0.3),0,1), night=1-dayF;
 
@@ -3987,15 +4022,20 @@ function updateSky(dt){
   var over=clamp((wxNow.cloud-0.5)/0.5,0,1), storm=clamp(wxNow.rain,0,1), dusty=clamp(wxNow.dust,0,1);
 
   // --- sky and fog
-  sky.copy(cNight).lerp(cDay,dayF).lerp(cDusk,dusk*0.6*(1-over*0.7));
-  tc.copy(cGreyN).lerp(cGrey,dayF); sky.lerp(tc,over*0.8);
-  sky.lerp(cDustC,dusty*0.75*(0.25+0.75*dayF));
+  var U=skyDome; tc.copy(cGreyN).lerp(cGrey,dayF);
+  skyKey(k,SKY_TOP,U.top.value); skyKey(k,SKY_HOR,U.hor.value); skyKey(k,SKY_WARM,U.warm.value); skyKey(k,SKY_GLOWC,U.glowC.value);
+  [U.top.value,U.hor.value,U.warm.value].forEach(function(c){ c.lerp(tc,over*0.8); c.lerp(cDustC,dusty*0.75*(0.25+0.75*dayF)); });
+  U.warmK.value=skyKey(k,SKY_WARMK)*(1-over*0.8); U.bandK.value=skyKey(k,SKY_BAND)*(1-over*0.9)*(1-dusty*0.6); U.glow.value=skyKey(k,SKY_GLOW)*(1-over*0.85)*(1-dusty*0.4);
+  sky.copy(U.hor.value).lerp(U.top.value,0.18);   // distant land fades into the horizon's colour
   scene.background.copy(sky); scene.fog.color.copy(sky);
   scene.fog.near=wxNow.fogN; scene.fog.far=wxNow.fogF*(0.55+0.45*dayF);
 
   // --- light
   var lf=wxNow.light*(lightT>0?1+lightT*9:1);
-  hemi.intensity=(0.34+0.6*dayF)*lf; sun.intensity=0.95*dayF*(1-over*0.8)*(lightT>0?1+lightT*5:1);
+  var gold=k>-0.04?clamp(1-(k-0.02)/0.45,0,1):0, low=clamp(1-(k+0.02)/0.1,0,1)*(k>-0.06?1:0);   // golden hour, and the last few minutes at the horizon
+  sun.color.copy(cSunW).lerp(cGold,gold*0.85).lerp(cEmber,low*0.7);
+  hemi.color.copy(cHemiD).lerp(cHemiW,gold*0.55); hemi.groundColor.setHex(0x9a6a3a).lerp(cEmber,gold*0.25);
+  hemi.intensity=(0.34+0.6*dayF+0.22*gold*(1-low))*lf; sun.intensity=(0.95*dayF+0.75*gold*(k>-0.04?1:0))*(1-over*0.8)*(lightT>0?1+lightT*5:1);
   sun.position.set(Math.cos(a)*100,Math.max(0.1,k)*100,35);
   winMat.emissiveIntensity=clamp(night+over*0.5,0,1)*0.9;
   skyG.position.set(P.x,0,P.z);
@@ -4003,7 +4043,7 @@ function updateSky(dt){
   // --- sun, its halo and the sun dogs
   var sx=Math.cos(a)*700, sy=k*700, sz=250, sl=Math.hypot(sx,sy,sz); sunDir.x=sx/sl; sunDir.y=sy/sl; sunDir.z=sz/sl;
   sunBall.position.set(sx,sy,sz); sunBall.visible=k>-0.06;
-  sunBall.material.color.setRGB(1,0.95-dusk*0.22,0.69-dusk*0.4+0.0);
+  sunBall.material.color.setRGB(1,0.95-gold*0.3-low*0.25,0.69-gold*0.4-low*0.15); var sb=1+low*0.55+gold*0.15; sunBall.scale.set(sb,sb,sb);
   var haloF=wxNow.halo*clamp(k*4,0,1)*(1-over*0.8);
   sunHalo.visible=haloF>0.02; sunHalo.material.opacity=haloF*0.55; sunHalo.position.set(sx,sy,sz);
   var dogF=haloF*clamp(1-Math.abs(k-0.28)/0.42,0,1);
@@ -4023,7 +4063,7 @@ function updateSky(dt){
   moonHalo.visible=mh>0.03; moonHalo.material.opacity=mh*0.5; moonHalo.position.copy(moon.position);
 
   // --- stars, the milky way and the odd meteor
-  var starF=clamp(night*1.15-0.1,0,1)*(1-over*0.92)*(1-dusty*0.7);
+  var starF=clamp((-k-0.01)/0.16,0,1)*(1-over*0.92)*(1-dusty*0.7);   // stars only once the sun is down
   for(i2=0;i2<starLayers.length;i2++){ var L2=starLayers[i2]; L2.m.opacity=starF*(L2.p===milky?0.75:1); L2.p.visible=starF>0.015; }
   updateSkyMusic(dt,starF,mvis);
   meteor.next-=dt*starF;
@@ -4045,7 +4085,8 @@ function updateSky(dt){
 
   // --- clouds
   var cn=Math.round(clouds.length*clamp(wxNow.cloud,0,1)), ci=0, wx2=Math.cos(windDir)*(2.2+wind*5), wz2=Math.sin(windDir)*(2.2+wind*5);
-  tc.setRGB(1,1,1); tc.lerp(cGrey,over*0.55+storm*0.3); cloudMat.color.copy(tc); cloudMat.opacity=0.6+0.38*clamp(wxNow.cloud*1.5,0,1);
+  tc.setRGB(1,1,1); tc.lerp(cCloudGold,gold*0.75*(1-over*0.6)).lerp(cCloudDusk,clamp(1-(k+0.12)/0.12,0,1)*(k<0?1:0)*0.8); tc.lerp(cGrey,over*0.55+storm*0.3); cloudMat.color.copy(tc);
+  cloudMat.emissive.setRGB(1,0.45,0.25).multiplyScalar((gold*0.18+low*0.25)*(1-over*0.7));   // their undersides glow at sunset cloudMat.opacity=0.6+0.38*clamp(wxNow.cloud*1.5,0,1);
   for(i2=0;i2<clouds.length;i2++){ var c2=clouds[i2]; c2.x+=wx2*dt; c2.z+=wz2*dt;
     if(c2.x-P.x>1050)c2.x-=2100; else if(c2.x-P.x<-1050)c2.x+=2100;
     if(c2.z-P.z>1050)c2.z-=2100; else if(c2.z-P.z<-1050)c2.z+=2100;
