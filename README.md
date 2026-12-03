@@ -89,9 +89,9 @@ Wild bison can be ridden too: walk up to one and press E. The Wildcat Hills pine
 
 Every note is played live by the game on a synthesized piano and a synthesized classical guitar, with no audio files.
 
-**The main theme** is Satie's *Gnossienne No. 1* on classical guitar. It plays in full when you start the game, and short phrases of it turn up during play: now and then out on the open range, at nightfall and sunrise, when you find a secret, win a duel, or ride back into town after a long time away.
+**The main theme** is Satie's *Gnossienne No. 1* on classical guitar. It plays in full when you start the game, and short phrases of it turn up during play: now and then out on the open range, at nightfall and sunrise, when you find a secret, win a duel, or ride back into town after a long time away. A phrase never plays over other music: out on the range it waits for the pause between pieces, and at a moment like nightfall the piece that's playing fades out first.
 
-**Two musicians** share the rest of the music, taking turns through one shuffled list. You hear every piece quietly anywhere in the Territory; up close it comes from whoever is playing.
+**Two musicians** share the rest of the music, taking turns through one shuffled list. You hear every piece quietly anywhere in the Territory; up close it comes from whoever is playing. There's a short pause between pieces.
 
 | | By day | By night |
 |---|---|---|
