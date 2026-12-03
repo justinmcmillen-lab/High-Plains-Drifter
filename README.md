@@ -87,13 +87,23 @@ Wild bison can be ridden too: walk up to one and press E. The Wildcat Hills pine
 
 ## Music
 
-The saloon's piano player, the professor, plays Satie and Chopin all day and all night, and the game plays every piece note by note on a synthesized piano, with no audio files. Inside the saloon you hear the music from the piano itself. From the street it comes muffled through the walls, and everywhere else in the Territory it carries on quietly as background music while you explore.
+Every note is played live by the game on a synthesized piano and a synthesized classical guitar, with no audio files.
 
-What he plays depends on the time of day:
+**The main theme** is Satie's *Gnossienne No. 1* on classical guitar. It plays in full when you start the game, and short phrases of it turn up during play: now and then out on the open range, at nightfall and sunrise, when you find a secret, win a duel, or ride back into town after a long time away.
 
-- **By day:** Satie's three *Gymnopédies*, and Chopin's Nocturnes Op. 9 No. 2, Op. 9 No. 3 and Op. 27 No. 2, Mazurkas Op. 6 No. 1 and Op. 33 No. 1, the Waltz in B minor (Op. 69 No. 2), and the Preludes in G, F and B-flat (Op. 28 Nos. 3, 23 and 21).
-- **By night:** Satie's three *Gnossiennes*, and Chopin's Preludes in E minor, C minor, A minor and F-sharp (Op. 28 Nos. 4, 20, 2 and 13) and Nocturnes Op. 9 No. 1 and Op. 72 No. 1.
+**Two musicians** share the rest of the music, taking turns through one shuffled list. You hear every piece quietly anywhere in the Territory; up close it comes from whoever is playing.
 
-At dusk he finishes his phrase and changes to the night pieces, and at dawn he goes back to the day pieces. Pieces come in shuffled order, about an hour of music altogether. Press E at the piano to ask for another tune. **M** turns the music on or off, and the game remembers your choice.
+| | By day | By night |
+|---|---|---|
+| **The professor**, at the saloon piano | Satie's *Gymnopédie No. 1*, Chopin's Nocturne in D-flat (Op. 27 No. 2) | Satie's *Gnossienne No. 3*, Chopin's Prelude in E minor (Op. 28 No. 4) |
+| **The guitar player**, on the hotel porch | Chopin's Nocturne in E-flat (Op. 9 No. 2), Waltz in B minor (Op. 69 No. 2), Prelude in F (Op. 28 No. 23) | *Gnossienne No. 1* |
 
-All of it is in the public domain. The notes come from [Mutopia Project](https://www.mutopiaproject.org/) editions under free licences: Gnossiennes No. 1 and 2 are written out in `index.html`, and the rest are in `music.js`, which lists every editor and licence.
+Walk up to the guitar player while the professor has the turn and he plays the theme for you. Press E at the piano to ask the professor for another tune, or toss the guitar player a dollar. **M** turns the music on or off, and the game remembers your choice.
+
+**How it sounds human:** every performance is different. The tempo breathes, phrases end with a small breath, each hand drifts a little ahead of or behind the beat, chords roll (and strum, on guitar), and loudness swells with the phrase. Satie gets the loosest feel. The instruments play into a small, warm wooden room.
+
+**Close to death**, with health at 25 or below, the music turns to Chopin's Prelude in E minor, the piece played at his own funeral. It fades out if you heal past 60, and if you go down it plays through to the last chord.
+
+**The night sky listens:** each note makes a star glint, low notes to one side of the sky and high notes round the other, and the big moon pulses with every note and swells with the phrase.
+
+All of the music is in the public domain. The notes come from [Mutopia Project](https://www.mutopiaproject.org/) editions under free licences: Gnossiennes No. 1 and 2 are written out in `index.html`, and the rest are in `music.js`, which lists every editor and licence. The other pieces in `music.js` stay loaded, out of rotation; add a title to `PLAYLIST` in `index.html` to bring one back, and to `GUITAR_PIECES` to give it to the guitar player.
