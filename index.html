@@ -3915,7 +3915,8 @@ function pollPad(dt){
   else {
     pad.lx=lx; pad.ly=ly;
     pad.looking=!!(rx||ry);
-    if(rx||ry) look(rx*Math.abs(rx)*3.0*dt/0.0023, ry*Math.abs(ry)*2.1*dt/0.0023);
+    if(FORM==='bird'&&BIRD.air&&mode==='play'){ var iy=invertY?-1:1; BIRD.cy=clamp(BIRD.cy-rx*Math.abs(rx)*3.0*dt,-PI,PI); BIRD.cp=clamp(BIRD.cp-ry*Math.abs(ry)*2.1*dt*iy,-1.2,1.2); BIRD.camHeld=!!(rx||ry); }   // flying: the right stick only moves the camera
+    else if(rx||ry) look(rx*Math.abs(rx)*3.0*dt/0.0023, ry*Math.abs(ry)*2.1*dt/0.0023);
     if(edge(10))pad.runLatch=!pad.runLatch; if(!lx&&!ly)pad.runLatch=false;
     pad.run=(mode==='play'&&hit(1))||pad.runLatch; pad.jump=hit(0);
     if(mode==='camp'){ if(edge(12))campAct(0); else if(edge(15))campAct(1); else if(edge(13))campAct(2); else if(edge(14))campAct(3); else if(edge(2))campAct(4); else if(edge(1)||edge(3))closeCamp(); }
@@ -4169,7 +4170,7 @@ function drawMap(){ var x=mctx; x.clearRect(0,0,mapC.width,mapC.height);
 var FORM='man', FORMS=['man','bigfoot','bird'], FORM_NAME={man:'Cowboy',bigfoot:'Bigfoot',bird:'Hawk'};
 try{ var fs0=localStorage.getItem('dg_form'); if(FORMS.indexOf(fs0)>=0)FORM=fs0; }catch(e){}
 var axeSwing=0, bfSwipe=0, formCool=0, BFW={n:'Bigfoot',melee:true,dmg:120,cool:0.7};
-var BIRD={air:false,v:0,lift:0,flapCool:0,ph:0,y:0,bank:0,lastYaw:0,flapT:0,windT:0};
+var BIRD={cy:0,cp:0,camHeld:false,air:false,v:0,lift:0,flapCool:0,ph:0,y:0,bank:0,lastYaw:0,flapT:0,windT:0};
 function hurtMul(){ return FORM==='bird'&&P.y-P.gh>1.5?0:FORM==='bigfoot'?0.5:1; }   // a hawk on the wing can't be reached; Bigfoot shrugs off half of it
 function formSpeed(run){ return FORM==='bigfoot'?(run?1.45:1.25):FORM==='bird'?(BIRD.air?0:0.45):1; }
 
@@ -4269,7 +4270,7 @@ function updateForms(dt,spd,run){
   // the hawk
   hawk.visible=show&&FORM==='bird';
   if(FORM==='bird'){ var hp2=hawk.userData.p, B=BIRD;
-    var dy=((P.yaw-B.lastYaw+PI)%(2*PI)+2*PI)%(2*PI)-PI; B.lastYaw=P.yaw; B.bank+=(clamp(-dy/Math.max(dt,1e-3)*0.35,-0.9,0.9)-B.bank)*Math.min(1,dt*4);
+    var dy=((P.yaw-B.lastYaw+PI)%(2*PI)+2*PI)%(2*PI)-PI; B.lastYaw=P.yaw; B.bank+=(clamp(dy/Math.max(dt,1e-3)*0.35,-0.9,0.9)-B.bank)*Math.min(1,dt*4);
     hawk.position.set(P.x,P.y+(B.air?0.25:0.32),P.z); hawk.rotation.y=P.yaw;
     if(B.air){ var flapping=B.flapT>0||B.v<9, rate=flapping?13:0; B.ph+=dt*rate;
       var a=flapping?Math.sin(B.ph)*0.75:0.12+Math.sin(T*1.7)*0.03, a2=flapping?Math.sin(B.ph-0.6)*0.45:0.05;
@@ -4570,7 +4571,9 @@ function frame(now){
     else breath=Math.min(1,breath+dt/3);
     if(gasp>0)gasp-=dt;
     var scv=aimP>0.5?1:0; if(scv!==scopeOn){ scopeOn=scv; $('scope').style.opacity=scv; }
-    camera.position.set(P.x,P.y+P.eye+bob,P.z); camera.rotation.set(P.pitch+sp2+kickOff+swx,P.yaw+sy+swy,roll);
+    if(FORM==='bird'){ if(!BIRD.camHeld||!BIRD.air){ var bk=1-Math.exp(-2.5*dt); BIRD.cy*=1-bk; BIRD.cp*=1-bk; } BIRD.camHeld=false; }   // let go and the camera swings back behind
+    var cy0=FORM==='bird'?BIRD.cy:0, cp0=FORM==='bird'?BIRD.cp:0;
+    camera.position.set(P.x,P.y+P.eye+bob,P.z); camera.rotation.set(clamp(P.pitch+cp0,-1.45,1.45)+sp2+kickOff+swx,P.yaw+cy0+sy+swy,roll);
     if(campCam){ // seated at camp: a slow circling view of you and the fire
       campIdle+=dt; if(campIdle>4)campOrb+=dt*0.035*Math.min(1,(campIdle-4)/3);
       var cr=clamp(tpZoom*0.72,4,13), mxc=(P.x+camp.x)/2, mzc=(P.z+camp.z)/2, gy=groundH(mxc,mzc);
