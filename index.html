@@ -174,7 +174,7 @@
       <li><b>T</b> — first / third person (wheel or − / + zooms)</li>
       <li><b>B</b> — pitch camp (out of town)</li>
       <li><b>E</b> at a pine or cedar in the Wildcat Hills — chop it down for logs · <b>L</b> — stake out a log cabin, then E at the site to raise it</li>
-      <li><b>K</b> — change form: cowboy, Bigfoot or a hawk (hawk: Space flap, W faster, S slower, Shift dive, A / D turn)</li>
+      <li><b>K</b> — change form: cowboy, Bigfoot or a hawk (hawk: Space flap, W faster, S slower, Shift dive, A / D turn; controller: left stick steers — up dives, down climbs — X for speed, ○ to slow down. Swoop low over small critters to hunt them)</li>
       <li><b>P</b> — poncho on / off, once you find it</li>
       <li><b>M</b> — music on / off (Satie and Chopin from the saloon piano, lighter by day and darker by night)</li>
       <li><b>Right-click / V</b> — fire left hand</li>
@@ -1981,7 +1981,7 @@ function updateCritters(dt){
   var shot=T-lastShot<0.12;
   for(var i=0;i<critters.length;i++){ var c=critters[i], dx=c.x-P.x, dz=c.z-P.z, d=Math.sqrt(dx*dx+dz*dz)||0.01, tx=0, tz=0;
     if(!c.alive){ if(c.fall>0){ c.fall-=dt*2.2; c.g.rotation.z=(1-Math.max(0,c.fall))*PI*0.5; c.g.position.y=groundH(c.x,c.z)-Math.min(0.28,(1-Math.max(0,c.fall))*0.4); }
-      c.respawn-=dt; if(c.respawn<=0){ c.alive=true; c.hp=c.spec.hp; c.fall=0; c.g.rotation.z=0; c.x=c.hx+rnd(-14,14); c.z=c.hz+rnd(-14,14); c.g.position.set(c.x,groundH(c.x,c.z),c.z); } continue; }
+      c.respawn-=dt; if(c.respawn<=0){ c.alive=true; c.g.visible=true; c.hp=c.spec.hp; c.fall=0; c.g.rotation.z=0; c.x=c.hx+rnd(-14,14); c.z=c.hz+rnd(-14,14); c.g.position.set(c.x,groundH(c.x,c.z),c.z); } continue; }
     if(shot&&d<90)c.scare=c.kind==='bison'?2.5:5; if(c.scare>0)c.scare-=dt;
     var bold=c.kind==='coyote'&&isNight&&!zmode;
     if(c.eyes)c.eyes.visible=bold;
@@ -3161,7 +3161,7 @@ function wolfSpawn(){ var a=rnd(0,PI*2), d=rnd(70,95); wolf.x=P.x+Math.cos(a)*d;
 function updateCritters2(dt){
   var i, night=isNight, fullMoon=Math.abs(moonP-0.5)<0.07;
   // lizards: bask, do push-ups, and shoot off when you come close
-  for(i=0;i<lizards.length;i++){ var L=lizards[i]; L.g.visible=!night; if(night)continue;
+  for(i=0;i<lizards.length;i++){ var L=lizards[i]; if(L.gone>0){ L.gone-=dt; L.g.visible=false; continue; } L.g.visible=!night; if(night)continue;
     var dx=L.x-P.x, dz=L.z-P.z, d=Math.hypot(dx,dz)||0.01;
     if(d>60)continue;
     if(d<5&&L.run<=0){ L.run=rnd(0.5,0.9); var a=Math.atan2(dx,dz)+rnd(-0.7,0.7); L.vx=Math.sin(a)*7; L.vz=Math.cos(a)*7; L.ry=a; }
@@ -4206,7 +4206,7 @@ function setForm(f,quiet){ if(FORMS.indexOf(f)<0)return; if(f!=='man'){ setAim(f
   if(f==='bird'&&buildOn)toggleBuild();
   FORM=f; BIRD.air=false; BIRD.v=0; try{ localStorage.setItem('dg_form',f); }catch(e){}
   if(!quiet)toast(f==='bigfoot'?'You are Bigfoot. Eight feet of fur: fast, hard to hurt, no guns. Click to swipe. You can shove a tree over in two goes. K changes you back.':
-    f==='bird'?'You are a red-tailed hawk. Space to take off and to flap, look where you want to go, W faster, S slower, Shift to dive, A / D to turn. Glide down slowly to land. Press T for the chase camera. K changes you back.':
+    f==='bird'?(pad.used?'You are a red-tailed hawk. X takes off and speeds you up, the left stick steers — push up to dive, pull down to climb — and ○ slows you to land. Swoop low over jackrabbits, lizards and rattlesnakes to hunt them. K changes you back.':'You are a red-tailed hawk. Space to take off and to flap, look where you want to go, W faster, S slower, Shift to dive, A / D to turn. Slow down to land. Swoop low over small critters to hunt them. Press T for the chase camera. K changes you back.'):
     'You are yourself again: a drifter with a Colt Navy. K changes form.',8); }
 function cycleForm(){ if(!started||mode!=='play'||zmode||boat.on)return; if(FORM==='bird'&&BIRD.air&&P.y-P.gh>3){ toast('Land first.',2); return; } setForm(FORMS[(FORMS.indexOf(FORM)+1)%FORMS.length]); }
 function formAttack(){ if(formCool>0)return;
@@ -4217,27 +4217,43 @@ function flapSnd(){ noise(0.12,0.12,700,'bandpass'); noise(0.1,0.08,400,'lowpass
 // the hawk's flight, run in the movement step in place of walking
 function birdFly(dt,can){ var B=BIRD;
   if(B.flapCool>0)B.flapCool-=dt; if(B.flapT>0)B.flapT-=dt;
-  var flap=can&&(keys.Space||pad.jump);
-  if(!B.air){ B.y=P.y; if(flap&&B.flapCool<=0&&mode==='play'){ B.air=true; B.v=7; B.lift=8; B.y=P.y+0.5; B.flapCool=0.25; B.flapT=0.5; flapSnd(); } return; }
+  var flap=can&&keys.Space, boost=can&&pad.used&&pad.jump;   // keyboard: Space flaps. Controller: X is the throttle
+  if(!B.air){ B.y=P.y; if((flap||boost)&&B.flapCool<=0&&mode==='play'){ B.air=true; B.v=7; B.lift=8; B.y=P.y+0.5; B.flapCool=0.25; B.flapT=0.5; flapSnd(); } return; }
   var cp=Math.cos(P.pitch), fx=-Math.sin(P.yaw)*cp, fy=Math.sin(P.pitch), fz=-Math.cos(P.yaw)*cp;
-  var dive=can&&(keys.ShiftLeft||keys.ShiftRight||pad.run), fwd=can&&(keys.KeyW||keys.ArrowUp||pad.ly<-0.3), back=can&&(keys.KeyS||keys.ArrowDown||pad.ly>0.3);
-  var tgt=dive?36:fwd?22:back?5:12;
-  B.v+=(tgt-B.v)*Math.min(1,dt*(dive?0.9:0.7)); B.v-=fy*10*dt; B.v=clamp(B.v,2,50);
+  if(can&&pad.used){ P.pitch=clamp(P.pitch+pad.ly*dt*1.4,-1.25,1.05); P.head=P.yaw; }   // left stick: pull down to climb, push up to dive
+  var dive=can&&(keys.ShiftLeft||keys.ShiftRight), fwd=can&&(keys.KeyW||keys.ArrowUp||boost), back=can&&(keys.KeyS||keys.ArrowDown||(pad.used&&pad.run));
+  var tgt=dive?58:fwd?36:back?6:16;
+  B.v+=(tgt-B.v)*Math.min(1,dt*(dive||fwd?0.9:0.7)); B.v-=fy*(fy>0?6:12)*dt; B.v=clamp(B.v,3,64);   // climbing costs a little speed; diving gains a lot
   if(flap&&B.flapCool<=0){ B.lift=Math.min(B.lift+5.5,10); B.flapCool=0.3; B.flapT=0.45; flapSnd(); }
+  if(boost&&B.flapCool<=0){ B.flapCool=0.32; B.flapT=0.45; flapSnd(); }   // the throttle beats the wings
   B.lift*=Math.exp(-2.2*dt);
-  var sink=clamp(1-B.v/11,0,1)*5+1.0;   // a glide always loses a little height, a slow one a lot
-  var turn=(can&&keys.KeyA?1:0)-(can&&keys.KeyD?1:0)-(pad.used?pad.lx:0); P.yaw+=turn*dt*1.6;
+  var sink=clamp(1-B.v/10,0,1)*2.5+0.35;   // a glide holds its height well; only a slow one drops
+  var turn=(can&&keys.KeyA?1:0)-(can&&keys.KeyD?1:0)-(can&&pad.used?pad.lx*1.25:0); P.yaw+=turn*dt*1.6;
   P.x+=fx*B.v*dt; P.z+=fz*B.v*dt; B.y+=(fy*B.v+B.lift-sink)*dt; B.y=Math.min(B.y,340);
   P.x=clamp(P.x,-680,P.z>SOUTH0?700:620); P.z=clamp(P.z,-420,1380);
   var gh=Math.max(groundH(P.x,P.z),blockFloor(P.x,P.z,B.y,0.3)), wet=waterDepth(P.x,P.z)>0.2; if(wet)gh=Math.max(gh,WL+0.5);
-  if(B.y<gh+0.3){ if(!wet&&(B.v<17||(fy<-0.05&&B.v<26))){ B.air=false; B.y=gh; B.v=0; noise(0.06,0.1,800); } else { B.y=gh+0.3; B.v*=0.85; } }
+  if(B.y<gh+0.3){ if(!wet&&B.v<12){ B.air=false; B.y=gh; B.v=0; noise(0.06,0.1,800); } else { B.y=gh+0.3; if(fy<0)P.pitch*=0.9; } }   // slow, it lands; fast, it skims the ground (for hunting)
   if(B.air&&B.y-gh<9){ resolve(P,0.35,B.y-gh); blockPush(P,0.35,B.y); }   // low over town, the walls still stop you
   P.y=B.y; P.vy=0; P.vx=P.vz=0; P.gh=gh;
   B.windT-=dt; if(B.windT<=0){ B.windT=0.25; if(B.v>18)noise(0.32,clamp((B.v-18)/30,0,0.07),300+B.v*18,'bandpass'); } }
 
-var fv=new THREE.Vector3();
+var fv=new THREE.Vector3(), CATCH={n:0,carry:null,carryT:0,told:false};
+var carryM=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.16,0.4),new THREE.MeshLambertMaterial({color:0xa89878})); carryM.visible=false; scene.add(carryM);
+function birdHunt(dt){ if(CATCH.carryT>0){ CATCH.carryT-=dt; carryM.visible=hawk.visible&&CATCH.carryT>0; carryM.position.set(P.x,P.y-0.1,P.z); carryM.rotation.y=P.yaw; }
+  if(FORM!=='bird'||!BIRD.air||mode!=='play')return;
+  if(!CATCH.told&&BIRD.v>10){ CATCH.told=true; setTimeout(function(){ toast('Hunt: swoop low and fast over a jackrabbit, a lizard or a rattlesnake and you\'ll snatch it up.',6); },4000); }
+  var alt=P.y-P.gh; if(alt>2.6)return;
+  function got(name,col,heal,extra){ CATCH.n++; hp=Math.min(100,hp+heal); carryM.material.color.setHex(col); CATCH.carryT=6; tone(1400,0.08,'square',0.05); noise(0.08,0.2,1500,'bandpass');
+    toast('Got '+name+'! The talons close and you lift away with it. '+CATCH.n+' caught.'+(heal&&hp<100?' It feeds you.':''),3.5); if(extra)extra(); }
+  for(var i=0;i<critters.length;i++){ var c=critters[i]; if(!c.alive||(c.kind!=='rabbit'&&c.kind!=='jackalope'))continue;
+    if(Math.hypot(c.x-P.x,c.z-P.z)<2.3){ c.alive=false; c.fall=0; c.g.visible=false; c.respawn=c.kind==='jackalope'?600:rnd(28,55); hunted++;
+      got(c.kind==='jackalope'?'the jackalope':'a jackrabbit',c.kind==='jackalope'?0xb09a70:0xa89878,20,c.kind==='jackalope'?function(){ setTimeout(function(){ egg('jackalope','A jackalope, taken on the wing. Antlers and all.'); },2500); }:null); return; } }
+  for(i=0;i<snakes.length;i++){ var sn=snakes[i]; if(!sn.alive)continue;
+    if(Math.hypot(sn.x-P.x,sn.z-P.z)<2.0){ sn.alive=false; sn.dead=0; sn.respawn=rnd(50,90); sn.g.visible=false; snakeKills++; got('a rattlesnake',0xb59a62,15); return; } }
+  for(i=0;i<lizards.length;i++){ var L=lizards[i]; if(!L.g.visible||L.gone>0)continue;
+    if(Math.hypot(L.x-P.x,L.z-P.z)<1.8){ L.gone=rnd(40,80); L.g.visible=false; got('a lizard',0x8a8a52,8); return; } } }
 function updateForms(dt,spd,run){
-  if(formCool>0)formCool-=dt; if(axeSwing>0)axeSwing-=dt; if(bfSwipe>0)bfSwipe-=dt;
+  if(formCool>0)formCool-=dt; if(axeSwing>0)axeSwing-=dt; if(bfSwipe>0)bfSwipe-=dt; birdHunt(dt);
   var man=FORM==='man', show=tpNow&&!zmode&&mode!=='passout';
   bfArms.visible=FORM==='bigfoot'&&!tpNow&&!zmode;
   if(bfArms.visible){ var sw=bfSwipe>0?Math.sin((1-bfSwipe/0.45)*PI):0, wk=Math.sin(T*(run?11:7))*Math.min(1,spd*0.12)*0.08;

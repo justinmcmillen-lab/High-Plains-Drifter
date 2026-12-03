@@ -96,7 +96,7 @@ Press **L** out in open country to stake out a log cabin just ahead of you, with
 Choose who rides in on the start screen, or press **K** to change.
 
 - **Bigfoot** stands eight feet tall, runs faster, jumps higher and takes half the damage, but carries no guns: click to swipe. He shoves a tree over in two goes.
-- **A red-tailed hawk** really flies. Space takes off and flaps, you fly where you look, W speeds up, S slows down, Shift dives and A / D carve a turn. Glide in slowly to land. Nothing on the ground can hurt you while you're in the air. The chase camera (T) shows the hawk.
+- **A red-tailed hawk** really flies, and glides and climbs easily. Keyboard: Space takes off and flaps, you fly where you look, W speeds up, S slows down, Shift dives and A / D carve a turn. Controller: X takes off and is the throttle, the left stick steers (push up to dive, pull down to climb), and ○ slows you down. Slow down to land; fast, you skim the ground. Swoop low over a jackrabbit, jackalope, lizard or rattlesnake to snatch it in your talons; it feeds you. Nothing on the ground can hurt you while you're in the air. The chase camera (T) shows the hawk.
 
 Other players on a shared server still see you as a cowboy.
 
