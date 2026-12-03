@@ -102,7 +102,7 @@ Walk up to the guitar player while the professor has the turn and he plays the t
 
 **How it sounds human:** every performance is different. The tempo breathes, phrases end with a small breath, each hand drifts a little ahead of or behind the beat, chords roll (and strum, on guitar), and loudness swells with the phrase. Satie gets the loosest feel. The instruments play into a small, warm wooden room.
 
-**Close to death**, with health at 25 or below, the music turns to Chopin's Prelude in E minor, the piece played at his own funeral. It fades out if you heal past 60, and if you go down it plays through to the last chord.
+**Close to death**, with health at 25 or below, the music turns to Chopin's Prelude in E minor, the piece played at his own funeral. It fades out if you heal past 60. If you go down it keeps playing until you come to; then it fades away into a minute and a half of silence before the music starts again.
 
 **The night sky listens:** each note makes a star glint, low notes to one side of the sky and high notes round the other, and the big moon pulses with every note and swells with the phrase.
 

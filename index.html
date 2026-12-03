@@ -1007,6 +1007,7 @@ function themeSong(){ return { n:'Gnossienne No. 1', c:'Satie', s:'night', ev:GN
 function startPhrase(S,hold){ humanize(S); mus.ph={S:S,idx:0,start:AC.currentTime+(hold?1.5:0.5),hold:hold}; mus.phLast=AC.currentTime; }
 function playPhrase(key){
   if(!AC||!mus.out||!started||!mus.on||mus.doom||mus.ph||zmode||mode!=='play')return false;
+  if(AC.currentTime<(mus.quietUntil||0))return false;
   if(AC.currentTime-(mus.phLast||-99)<40&&key!=='discovery'&&key!=='victory')return false;   // don't crowd them together
   if(Math.hypot(-11-P.x,17.9-P.z)<16||(mus.gpLv||0)>0.05)return false;                                         // not over the professor's own playing
   startPhrase(buildPhrase(key),false); return true; }
@@ -1020,7 +1021,7 @@ function guitaristTick(now){   // he starts when you come within earshot, and st
   var d=Math.hypot(GTR.x-P.x,GTR.z-P.z), gp=mus.gp, rot=mus.themeDone&&mus.song>=0&&SONGS[mus.song].inst==='guitar'&&!mus.doom;
   mus.gRotOn=rot; if(rot){ mus.gp=null; var lv0=Math.pow(clamp(1-d/30,0,1),1.4); mus.gpLv=lv0; mus.gpG.gain.setTargetAtTime(lv0*1.1,now,0.3);
     if(mus.gpPan&&d>0.5){ var rx0=Math.cos(P.yaw), rz0=-Math.sin(P.yaw); mus.gpPan.pan.setTargetAtTime(clamp(((GTR.x-P.x)*rx0+(GTR.z-P.z)*rz0)/d,-1,1)*0.7,now,0.1); } return; }
-  var near=d<24&&!mus.doom&&!mus.ph&&mode==='play'&&!zmode;
+  var near=d<24&&!mus.doom&&!mus.ph&&mode==='play'&&!zmode&&now>=(mus.quietUntil||0);
   if(near&&!gp){ var S0=themeSong(); humanize(S0); gp=mus.gp={S:S0,idx:0,start:now+0.8}; }
   if(gp&&(d>32||mus.doom||mus.ph||zmode)){ mus.gp=gp=null; }
   if(gp){ var S=gp.S, E=S.ev, spb=60/S.bpm, added=false;
@@ -1079,8 +1080,9 @@ function musDoom(level){   // 1 close to dying, 2 down
   if(DOOM_SONG<0)return;
   if(mus.ph){ mus.ph=null; mus.themeDone=true; }
   if(mus.song!==DOOM_SONG){ mus.song=DOOM_SONG; mus.idx=0; mus.cut=0; mus.start=AC?AC.currentTime+0.6:-1; mus.ann=0; }
-  mus.doom=Math.max(mus.doom||0,level); }
-function musRestart(n){ if(mus.ph&&mus.ph.hold){ mus.ph=null; mus.themeDone=true; } if(n!=null)mus.song=n; mus.idx=0; mus.cut=0; mus.start=AC?AC.currentTime+0.3:-1; }
+  mus.doom=Math.max(mus.doom||0,level); if(level===2)mus.downSeen=true;
+  if(mus.out&&AC)mus.out.gain.setTargetAtTime(1,AC.currentTime,0.1); mus.quietUntil=0; }
+function musRestart(n){ if(mus.out&&AC){ mus.out.gain.setTargetAtTime(1,AC.currentTime,0.1); } mus.quietUntil=0; if(mus.ph&&mus.ph.hold){ mus.ph=null; mus.themeDone=true; } if(n!=null)mus.song=n; mus.idx=0; mus.cut=0; mus.start=AC?AC.currentTime+0.3:-1; }
 function musName(S){ return (S.c==='Chopin'?'Chopin\'s ':'Satie\'s ')+S.n; }
 function musToggle(){ mus.on=!mus.on; try{ localStorage.setItem('dg_music',mus.on?'on':'off'); }catch(e){}
   if(mus.master&&AC) mus.master.gain.setTargetAtTime(mus.on?1:0,AC.currentTime,0.25);
@@ -1093,6 +1095,9 @@ function updateMusic(dt){
   if(!mus.themeDone&&!mus.doom&&!(hp>0&&hp<=25)){ if(!mus.ph)startPhrase(themeSong(),true); if(mus.ph&&mus.ph.hold)return; }   // the game opens with the theme on guitar; the professor starts after
   if(mus.song<0){ mus.night=night; mus.song=musPick(); mus.start=now+1; }
   if(hp>0&&hp<=25&&mode==='play'&&!zmode)musDoom(1);
+  if(mus.doom===2&&mus.downSeen&&mode==='play'&&!zmode){   // you've come to: the prelude fades away, and then a long quiet before anyone plays again
+    mus.doom=0; mus.downSeen=false; mus.quietUntil=now+90; mus.out.gain.setTargetAtTime(0,now,1.2);
+    if(mus.song===DOOM_SONG&&mus.idx<SONGS[DOOM_SONG].ev.length){ mus.idx=SONGS[DOOM_SONG].ev.length; } mus.cut=mus.quietUntil; mus.ann=0; }
   if(mus.doom===1&&mus.song===DOOM_SONG&&hp>60){ mus.doom=0; if(mus.idx<SONGS[DOOM_SONG].ev.length){ mus.idx=SONGS[DOOM_SONG].ev.length; mus.cut=now+2.5; } }   // pulled through: he lets it trail off
   var S=SONGS[mus.song], spb=60/S.bpm, E=S.ev;
   if(mus.hz!==S||mus.idx===0&&mus.hzAt!==mus.start){ humanize(S); mus.hz=S; mus.hzAt=mus.start; }   // a fresh performance each time a piece starts
@@ -1105,7 +1110,7 @@ function updateMusic(dt){
     if(S.inst==='guitar'){ if(e[4])mus.gStrum=0.3; else { mus.gStrum=Math.max(mus.gStrum||0,0.18); mus.gFret=e[1]; } }
     else if(e[4]){ mus.armL=0.35; mus.pL=e[1]; } else { mus.armR=0.35; mus.pR=e[1]; }
     mus.envP=Math.min(1.5,(mus.envP||0)+e[3]*0.3); mus.idx++; }
-  if(mus.idx>=E.length&&now>(mus.cut||mus.start+S.end+S.rest*spb)){ mus.doom=0; mus.song=musPick(); mus.idx=0; mus.cut=0; mus.start=now+0.3; if(!mus.ann)mus.ann=1; }
+  if(mus.idx>=E.length&&now>(mus.cut||mus.start+S.end+S.rest*spb)){ mus.doom=0; mus.quietUntil=0; mus.out.gain.setTargetAtTime(1,now,0.1); mus.song=musPick(); mus.idx=0; mus.cut=0; mus.start=now+0.3; if(!mus.ann)mus.ann=1; }
   // where you are: right at the piano it's in the room with you; out on the street it comes through the walls; far off it's background
   var dx=-11-P.x, dz=17.9-P.z, d=Math.hypot(dx,dz), inside=P.x>-24.5&&P.x<-7.8&&P.z>2.5&&P.z<19.5&&P.y<3;
   var near=inside?clamp(1.15-d/26,0.55,1):clamp(1-d/34,0,1)*0.55;
