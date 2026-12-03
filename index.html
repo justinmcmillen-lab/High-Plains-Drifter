@@ -2045,7 +2045,7 @@ function zSpawnOne(){ var z=null; for(var i=0;i<zombies.length;i++){ if(!zombies
   z.g.visible=true; z.g.rotation.set(0,0,0); z.g.position.set(z.x,0,z.z); }
 function clearZombies(){ zombies.forEach(function(z){ z.alive=false; z.dead=0; z.g.visible=false; }); }
 function knockedOut(){ musDoom(2); setAim(false); mode='passout'; $('fade').style.opacity=1; if($('bar').style.display==='block')$('bar').style.display='none';
-  setTimeout(function(){ clearZombies(); if(mount)mount=null; P.x=3.4; P.z=12; P.vx=P.vz=0; P.yaw=PI/2; P.head=PI/2; P.pitch=0; hp=70; venom=0; dayTime=0.27; isNight=false; var f=Math.min(5,money); if(f)setMoney(-f); fillGun();
+  setTimeout(function(){ clearZombies(); if(mount)mount=null; P.x=3.4; P.z=12; P.vx=P.vz=0; P.yaw=PI/2; P.head=PI/2; P.pitch=0; hp=70; venom=0; skipTo(0.27); isNight=false; var f=Math.min(5,money); if(f)setMoney(-f); fillGun();
     $('fade').style.opacity=0; mode='play'; toast('You come to at sunrise on the sheriff\'s porch. The doc'+(f?' took $'+f+' for the stitches.':' stitched you up for free.'),6); },2600); }
 function howl(){ tone(420,1.6,'sine',0.05,0,760); tone(760,1.3,'sine',0.045,1.5,470); }
 function updateNight(dt){
@@ -2085,7 +2085,7 @@ function order(i){ var d=drinks[i]; if(!d||mode!=='menu')return;
   if(drunk>=9){ closeBar(); passOut(); } }
 Array.prototype.forEach.call(document.querySelectorAll('#bar button'),function(b){ b.addEventListener('click',function(){ order(+b.getAttribute('data-d')); }); });
 function passOut(){ mode='passout'; $('fade').style.opacity=1; toast('The room spins…',2.5);
-  setTimeout(function(){ if(mount)mount=null; P.x=-3.6; P.z=22.6; P.vx=P.vz=0; P.yaw=PI/2; P.head=PI/2; P.pitch=0; drunk=3; dayTime=(dayTime+0.3)%1; var f=Math.min(3,money); if(f)setMoney(-f);
+  setTimeout(function(){ if(mount)mount=null; P.x=-3.6; P.z=22.6; P.vx=P.vz=0; P.yaw=PI/2; P.head=PI/2; P.pitch=0; drunk=3; skipTo((dayTime+0.3)%1); var f=Math.min(3,money); if(f)setMoney(-f);
     $('fade').style.opacity=0; sfx.splash(); mode='play'; toast('You wake up face-down in the horse trough'+(f?', $'+f+' lighter':'')+'.',5); },2800); }
 var troughCool=0, shopI=0;
 var shopTab='guns';
@@ -2163,7 +2163,7 @@ function cure(why){ if(mode==='passout')return; mode='passout'; $('fade').style.
   setTimeout(function(){ zmode=false; zArms.visible=false; $('ztint').style.opacity=0; clearZombies();
     townies.forEach(function(t){ t.bitten=false; t.x=t.hx; t.z=t.hz; t.g.visible=true; t.g.position.set(t.hx,0,t.hz); t.g.rotation.set(0,t.hry,0); swing(t.g.userData.p,0,0); if(t.w){ t.w.x=t.hx; t.w.z=t.hz; } });
     bart.rotation.set(0,bartHome.ry,0); bart.position.set(bartHome.x,0,bartHome.z);
-    P.x=3.4; P.z=12; P.vx=P.vz=0; P.yaw=PI/2; P.head=PI/2; P.pitch=0; hp=70; sinceHit=0; dayTime=0.27; isNight=false; var f=Math.min(5,money); if(f)setMoney(-f); fillGun();
+    P.x=3.4; P.z=12; P.vx=P.vz=0; P.yaw=PI/2; P.head=PI/2; P.pitch=0; hp=70; sinceHit=0; skipTo(0.27); isNight=false; var f=Math.min(5,money); if(f)setMoney(-f); fillGun();
     $('fade').style.opacity=0; mode='play';
     toast((why==='shot'?'Black Bart put you down. ':why==='starved'?'The hunger burned you out. ':'Sunrise burned the curse off. ')+'You wake on the sheriff\'s porch, yourself again'+(f?', $'+f+' poorer':'')+'. '+(zBites?'The '+zBites+' you bit are back on their feet — and keeping their distance.':'You never bit a soul.'),9); },2600); }
 function updateUndead(dt){
@@ -2192,7 +2192,7 @@ var things=[
   {x:-11,z:16,r:2.2,label:function(){return pianoT<=0?'Ask the professor for another tune':null;},go:function(){ pianoT=6; musRestart(musPick(true)); mus.ann=0; if(!mus.on)musToggle();
     toast('The professor nods and starts '+musName(SONGS[mus.song])+'. (M turns the music on or off.)',6); }},
   {x:-6.2,z:-10,r:2.8,label:function(){return 'Look over the gun rack';},go:openShop},
-  {x:6.3,z:-28,r:2.8,label:function(){return isNight?'Sleep till dawn at the hotel — $2':'Rest at the hotel until nightfall';},go:function(){ if(isNight){ if(money<2){ sfx.bad(); toast('Clerk: "Two dollars a bed. No exceptions, not even tonight."'); return; } setMoney(-2); clearZombies(); dayTime=0.27; hp=100; drunk=0; toast('You bar the door and sleep like the dead. Morning.',4); } else { dayTime=0.765; toast('You doze on the porch till the light goes…',3); } }},
+  {x:6.3,z:-28,r:2.8,label:function(){return isNight?'Sleep till dawn at the hotel — $2':'Rest at the hotel until nightfall';},go:function(){ if(isNight){ if(money<2){ sfx.bad(); toast('Clerk: "Two dollars a bed. No exceptions, not even tonight."'); return; } setMoney(-2); clearZombies(); skipTo(0.27); hp=100; drunk=0; toast('You bar the door and sleep like the dead. Morning.',4); } else { skipTo(0.765); toast('You doze on the porch till the light goes…',3); } }},
   {x:0,z:-94,r:4.5,label:function(){return lr.active?null:'Shoot the long-range match — 90 seconds'+(lr.best?' (record '+lr.best+')':'');},go:startLR},
   {x:0,z:-50,r:4,label:function(){return gallery.active?null:'Start a shooting round — 30 seconds'+(gallery.best?' (record '+gallery.best+')':'');},go:startGallery},
   {x:bartHome.x,z:bartHome.z,r:3.2,label:function(){return duel.state==='idle'&&duel.down<=0?'Call out Black Bart for a duel':null;},go:startDuel},
@@ -2337,7 +2337,7 @@ function openCamp(){
 function closeCamp(){ tpInit=false; if(mode==='camp')mode='play'; camp.task=null; camp.meat.visible=false; $('campMenu').style.display='none'; }
 function campTask(kind,dur,data){ camp.task={kind:kind,t:dur,dur:dur,tick:0,data:data}; $('campBar').style.visibility='visible'; $('campBarFill').style.width='0%'; campLabels(); }
 function campAct(i){ if(mode!=='camp'||camp.task)return;
-  if(i===0){ closeCamp(); if(isNight){ clearZombies(); dayTime=0.27; isNight=false; hp=100; toast('You sleep by the fire with one hand on your gun. Dawn.',4); } else { dayTime=0.765; toast('You stretch out on the bedroll until the light goes…',3.5); } }
+  if(i===0){ closeCamp(); if(isNight){ clearZombies(); skipTo(0.27); isNight=false; hp=100; toast('You sleep by the fire with one hand on your gun. Dawn.',4); } else { skipTo(0.765); toast('You stretch out on the bedroll until the light goes…',3.5); } }
   else if(i===1){
     if(meat>0){ meat--; camp.meat.visible=true; campTask('roast',5,null); toast('You lay a cut in the skillet.',2.5); }
     else if(creel.length){ var cf=creel.pop(); camp.meat.visible=true; campTask('roast',5,null); toast(cf.legend?'You fry a steak off Old Whiskers. Seems a shame.':'You clean the '+cf.n+' and lay it in the skillet.',3); }
@@ -3321,6 +3321,9 @@ function netMsg(m){
   else if(m.t==='time')netTime(m.time);
   else if(m.t==='scores'){ netScores=m.scores; drawBoard(); if(m.news)chatLine('Rodeo',m.news); }
   if(m.t==='welcome'&&m.scores){ netScores=m.scores; drawBoard(); } }
+/* skipping time (sleeping, resting, coming to, passing out, the UFO) moves the server's clock too; otherwise the next
+   time check from the server would put the sun right back where it was, and night would fall seconds after you woke */
+function skipTo(d){ dayTime=d; netSend({t:'skip',d:d}); }
 function netTime(tm){ if(Math.abs(((tm.d-dayTime)+1.5)%1-0.5)>0.003)dayTime=tm.d; dayCount=tm.c; moonP=tm.m; }
 function netPeer(id,name,hat){ if(NET.others[id]||id===NET.id)return; var col=NET_COLS[id%NET_COLS.length];
   var g=hero(col,0x3a3028,0x2a1a10,0xdca878,0x4a3f36), hs=hatSets.pop(); hs.forEach(function(h,k){ h.visible=k===(hat||0); });
@@ -3445,7 +3448,7 @@ function updateUFO(dt){
 }
 function ufoAbduct(){ var u=ufo; u.st='leave'; u.t=0; u.beam.visible=false; $('fade').style.opacity=1; mode='passout';
   setTimeout(function(){ var a=rnd(0,PI*2), x=0, z=0; for(var k=0;k<20;k++){ x=clamp(P.x+Math.cos(a)*rnd(200,380),-600,600); z=clamp(P.z+Math.sin(a)*rnd(200,380),-380,1300); if(waterDepth(x,z)<=0&&!inTown(x,z))break; a+=0.7; }
-    P.x=x; P.z=z; P.y=groundH(x,z); P.vx=P.vz=P.vy=0; dayTime=(dayTime+0.09)%1; tpInit=false; mode='play'; $('fade').style.opacity=0;
+    P.x=x; P.z=z; P.y=groundH(x,z); P.vx=P.vz=P.vy=0; skipTo((dayTime+0.09)%1); tpInit=false; mode='play'; $('fade').style.opacity=0;
     toast('You wake face-down in the grass, miles from where you stood. Two hours are gone. Your boots are on the wrong feet, and there’s a perfect circle pressed into the grass around you.',8);
     var ring2=new THREE.Mesh(new THREE.RingGeometry(3.4,4,32),new THREE.MeshLambertMaterial({color:0x8a7a4a,side:THREE.DoubleSide})); ring2.rotation.x=-PI/2; ring2.position.set(x,P.y+0.04,z); scene.add(ring2); },2600); }
 

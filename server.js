@@ -109,6 +109,10 @@ function handle(c, m) {
     const rec = addScore(c.name, m.g, v), top = world.scores[m.g][0];
     const news = c.name + ' — ' + G.n + ': ' + v.toFixed(1) + ' s' + (top && top[0] === c.name && top[1] === v ? '. A new Territory record!' : rec ? '. On the board.' : '.');
     everyone({ t: 'scores', scores: world.scores, news }); log(news);
+  } else if (m.t === 'skip' && num(m.d) && m.d >= 0 && m.d < 1) {   // someone slept, rested or lost time: the Territory's clock moves on with them
+    const days = world.startDay + (Date.now() - world.startedAt) / 1000 / DAY_SECONDS;
+    let target = Math.floor(days) + m.d; if (target < days) target += 1;
+    if (target - days <= 0.8) { world.startDay = target; world.startedAt = Date.now(); dirty = true; everyone({ t: 'time', time: clock() }); }
   } else if (m.t === 'chat' && typeof m.msg === 'string') {
     const now = Date.now(); if (now - c.chatT < 700) return; c.chatT = now;
     const msg = m.msg.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 140); if (msg) { everyone({ t: 'chat', id: c.id, name: c.name, msg }); log(c.name + ': ' + msg); }
